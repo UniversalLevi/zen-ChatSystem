@@ -1,0 +1,412 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ========================================
+   ZEN CHAT - COPPER & CHARCOAL AESTHETIC
+   A warm, sophisticated design
+   ======================================== */
+
+:root {
+  /* Warm copper palette */
+  --copper-50: #fdf8f6;
+  --copper-100: #f2e8e5;
+  --copper-200: #eaddd7;
+  --copper-300: #e0cec7;
+  --copper-400: #d2bab0;
+  --copper-500: #c19a6b;
+  --copper-600: #a67c52;
+  --copper-700: #8b6914;
+  --copper-800: #6f5436;
+  --copper-900: #5c4033;
+  
+  /* Dark charcoal palette */
+  --charcoal-50: #f7f7f8;
+  --charcoal-100: #eeeef0;
+  --charcoal-200: #d9d9de;
+  --charcoal-300: #b8b9c1;
+  --charcoal-400: #91929f;
+  --charcoal-500: #747584;
+  --charcoal-600: #5e5f6c;
+  --charcoal-700: #4d4e58;
+  --charcoal-800: #27272a;
+  --charcoal-900: #18181b;
+  --charcoal-950: '#0f0f11';
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  background: linear-gradient(165deg, #0f0f11 0%, #18181b 50%, #1a1a1d 100%);
+  color: #e4e4e7;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Import Outfit font */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap');
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(193, 154, 107, 0.3);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(193, 154, 107, 0.5);
+}
+
+/* ===== SELECTION ===== */
+::selection {
+  background: rgba(193, 154, 107, 0.3);
+  color: #fff;
+}
+
+/* ===== CARD SURFACES ===== */
+.surface {
+  background: rgba(39, 39, 42, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(20px);
+}
+
+.surface-elevated {
+  background: rgba(45, 45, 48, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+
+.surface-hover:hover {
+  background: rgba(55, 55, 58, 0.7);
+  border-color: rgba(193, 154, 107, 0.2);
+}
+
+/* ===== GLOW EFFECTS ===== */
+.glow-copper {
+  box-shadow: 0 0 40px rgba(193, 154, 107, 0.15);
+}
+
+.glow-soft {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+/* ===== BUTTONS ===== */
+.btn {
+  @apply px-5 py-2.5 rounded-xl font-medium transition-all duration-300 ease-out;
+  @apply focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-zinc-900;
+}
+
+.btn-copper {
+  background: linear-gradient(135deg, #c19a6b 0%, #a67c52 100%);
+  color: #0f0f11;
+  box-shadow: 0 4px 14px rgba(193, 154, 107, 0.25);
+}
+
+.btn-copper:hover {
+  background: linear-gradient(135deg, #d4ad7e 0%, #b88d63 100%);
+  box-shadow: 0 6px 20px rgba(193, 154, 107, 0.35);
+  transform: translateY(-1px);
+}
+
+.btn-copper:active {
+  transform: translateY(0);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.05);
+  color: #a1a1aa;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #e4e4e7;
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+.btn-danger {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.btn-danger:hover {
+  background: rgba(239, 68, 68, 0.25);
+}
+
+/* ===== INPUTS ===== */
+.input-field {
+  @apply w-full px-4 py-3.5 rounded-xl transition-all duration-200;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e4e4e7;
+}
+
+.input-field::placeholder {
+  color: #52525b;
+}
+
+.input-field:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(193, 154, 107, 0.5);
+  box-shadow: 0 0 0 3px rgba(193, 154, 107, 0.1);
+}
+
+/* ===== ANIMATIONS ===== */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { 
+    opacity: 0; 
+    transform: translateY(16px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateY(0); 
+  }
+}
+
+@keyframes slideInLeft {
+  from { 
+    opacity: 0; 
+    transform: translateX(-16px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateX(0); 
+  }
+}
+
+@keyframes pulse-ring {
+  0% { 
+    transform: scale(0.95); 
+    opacity: 1; 
+  }
+  50% { 
+    transform: scale(1); 
+    opacity: 0.8; 
+  }
+  100% { 
+    transform: scale(0.95); 
+    opacity: 1; 
+  }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.4s ease-out;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.5s ease-out;
+}
+
+.animate-slide-left {
+  animation: slideInLeft 0.4s ease-out;
+}
+
+.animate-float {
+  animation: float 3s ease-in-out infinite;
+}
+
+/* ===== MESSAGE BUBBLES ===== */
+.message-bubble {
+  animation: slideUp 0.25s ease-out;
+}
+
+.message-own {
+  background: linear-gradient(135deg, rgba(193, 154, 107, 0.2) 0%, rgba(166, 124, 82, 0.15) 100%);
+  border: 1px solid rgba(193, 154, 107, 0.2);
+}
+
+.message-other {
+  background: rgba(39, 39, 42, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.message-system {
+  background: rgba(99, 102, 241, 0.1);
+  border: 1px solid rgba(99, 102, 241, 0.2);
+  color: #a5b4fc;
+}
+
+/* ===== TYPING INDICATOR ===== */
+.typing-dots {
+  display: flex;
+  gap: 4px;
+  padding: 8px 16px;
+}
+
+.typing-dot {
+  width: 6px;
+  height: 6px;
+  background: #c19a6b;
+  border-radius: 50%;
+  animation: typingBounce 1.4s ease-in-out infinite;
+}
+
+.typing-dot:nth-child(1) { animation-delay: 0s; }
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes typingBounce {
+  0%, 60%, 100% {
+    transform: translateY(0);
+    opacity: 0.4;
+  }
+  30% {
+    transform: translateY(-8px);
+    opacity: 1;
+  }
+}
+
+/* ===== AVATAR ===== */
+.avatar {
+  @apply rounded-xl overflow-hidden flex items-center justify-center font-semibold;
+  background: linear-gradient(135deg, #3f3f46 0%, #27272a 100%);
+}
+
+.avatar-copper {
+  background: linear-gradient(135deg, #c19a6b 0%, #a67c52 100%);
+  color: #0f0f11;
+}
+
+.avatar-admin {
+  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+  color: #fff;
+}
+
+/* ===== BADGES ===== */
+.badge {
+  @apply px-2 py-0.5 rounded-md text-xs font-medium;
+}
+
+.badge-copper {
+  background: rgba(193, 154, 107, 0.15);
+  color: #c19a6b;
+  border: 1px solid rgba(193, 154, 107, 0.2);
+}
+
+.badge-admin {
+  background: rgba(99, 102, 241, 0.15);
+  color: #a5b4fc;
+  border: 1px solid rgba(99, 102, 241, 0.2);
+}
+
+.badge-success {
+  background: rgba(34, 197, 94, 0.15);
+  color: #4ade80;
+  border: 1px solid rgba(34, 197, 94, 0.2);
+}
+
+.badge-warning {
+  background: rgba(234, 179, 8, 0.15);
+  color: #facc15;
+  border: 1px solid rgba(234, 179, 8, 0.2);
+}
+
+.badge-danger {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* ===== SIDEBAR ===== */
+.sidebar-item {
+  @apply flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200;
+  color: #71717a;
+}
+
+.sidebar-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #e4e4e7;
+}
+
+.sidebar-item-active {
+  background: rgba(193, 154, 107, 0.1);
+  color: #c19a6b;
+  border: 1px solid rgba(193, 154, 107, 0.15);
+}
+
+/* ===== DECORATIVE ELEMENTS ===== */
+.gradient-blur {
+  position: fixed;
+  width: 400px;
+  height: 400px;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.gradient-blur-1 {
+  background: rgba(193, 154, 107, 0.08);
+  top: -10%;
+  right: -5%;
+}
+
+.gradient-blur-2 {
+  background: rgba(99, 102, 241, 0.06);
+  bottom: -10%;
+  left: -5%;
+}
+
+/* ===== DIVIDERS ===== */
+.divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+}
+
+/* ===== STATUS INDICATORS ===== */
+.status-dot {
+  @apply w-2.5 h-2.5 rounded-full;
+}
+
+.status-online {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.5);
+}
+
+.status-offline {
+  background: #52525b;
+}
+
+.status-busy {
+  background: #ef4444;
+  box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+}
+
+/* ===== EMPTY STATES ===== */
+.empty-state {
+  @apply flex flex-col items-center justify-center py-16 px-8 text-center;
+}
+
+.empty-state-icon {
+  @apply w-16 h-16 rounded-2xl flex items-center justify-center mb-6;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}

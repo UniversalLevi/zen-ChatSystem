@@ -1,0 +1,56 @@
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import { createServer } from 'http';
+import { config } from './config';
+import { connectDatabase } from './config/database';
+import { initializeSocket } from './socket';
+import routes from './routes';
+import { errorHandler } from './middleware/errorHandler';
+import { apiRateLimiter } from './middleware/rateLimit';
+
+const app = express();
+const httpServer = createServer(app);
+
+// Middleware
+app.use(cors({
+  origin: config.cors.origin,
+  credentials: true,
+}));
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
+
+// Rate limiting
+app.use('/api', apiRateLimiter);
+
+// Routes
+app.use('/api', routes);
+
+// Error handler
+app.use(errorHandler);
+
+// Initialize
+const startServer = async () => {
+  try {
+    // Connect to database
+    await connectDatabase();
+
+    // Initialize Socket.IO
+    initializeSocket(httpServer);
+
+    // Start server
+    httpServer.listen(config.port, () => {
+      console.log(`Server running on port ${config.port}`);
+      console.log(`Environment: ${config.nodeEnv}`);
+    });
+  } catch (error) {
+    console.error('Failed to start server:', error);
+    process.exit(1);
+  }
+};
+
+startServer();
+
+export { app, httpServer };
+

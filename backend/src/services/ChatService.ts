@@ -1,0 +1,223 @@
+import { Types } from 'mongoose';
+import { Message, IMessage, User, ChatRoom } from '../models';
+import { ChatType, MessageType, SendMessagePayload } from '../types';
+import { NotFoundError, ForbiddenError, BadRequestError } from '../utils/errors';
+import { AuditService } from './AuditService';
+import { ChatRoomService } from './ChatRoomService';
+import { messageRules } from '../config';
+
+export class ChatService {
+  static async sendMessage(
+    senderId: string,
+    roomId: string,
+    payload: SendMessagePayload
+  ): Promise<IMessage> {
+    const sender = await User.findById(senderId);
+    if (!sender) {
+      throw new NotFoundError('Sender not found', 'USER_NOT_FOUND');
+    }
+
+    const room = await ChatRoomService.getById(roomId);
+
+    // Validate content
+    if (payload.content.length < messageRules.minLength) {
+      throw new BadRequestError('Message too short', 'MESSAGE_TOO_SHORT');
+    }
+    if (payload.content.length > messageRules.maxLength) {
+      throw new BadRequestError('Message too long', 'MESSAGE_TOO_LONG');
+    }
+
+    const messageData: Partial<IMessage> = {
+      senderId: new Types.ObjectId(senderId),
+      senderRole: sender.role,
+      chatRoomId: new Types.ObjectId(roomId),
+      chatType: room.type,
+      messageType: 'user',
+      content: payload.content.trim(),
+      visibility: { userVisible: true, adminVisible: true },
+    };
+
+    // Handle reply
+    if (payload.replyTo) {
+      const replyMessage = await Message.findById(payload.replyTo);
+      if (!replyMessage || replyMessage.chatRoomId.toString() !== roomId) {
+        throw new BadRequestError('Invalid reply target', 'INVALID_REPLY');
+      }
+      messageData.replyTo = new Types.ObjectId(payload.replyTo);
+    }
+
+    // Handle display override - ADMIN ONLY
+    if (payload.displayOverride) {
+      if (sender.role !== 'ADMIN') {
+        throw new ForbiddenError('Only admins can use display override', 'FORBIDDEN');
+      }
+      messageData.senderDisplayOverride = payload.displayOverride;
+
+      // Audit log
+      await AuditService.log({
+        adminId: senderId,
+        action: 'display_override_used',
+        details: { override: payload.displayOverride, roomId },
+        reason: 'Admin used display name override',
+        chatRoomId: roomId,
+      });
+    }
+
+    const message = await Message.create(messageData);
+
+    // Update room's last message time
+    await ChatRoomService.updateLastMessageTime(roomId);
+
+    return message;
+  }
+
+  static async getMessages(
+    roomId: string,
+    userId: string,
+    userRole: string,
+    page: number = 1,
+    limit: number = 50
+  ): Promise<{ messages: IMessage[]; total: number }> {
+    const query: Record<string, unknown> = {
+      chatRoomId: new Types.ObjectId(roomId),
+      deletedAt: null,
+    };
+
+    // Users can only see user-visible messages
+    if (userRole !== 'ADMIN') {
+      query['visibility.userVisible'] = true;
+    }
+
+    const total = await Message.countDocuments(query);
+    const messages = await Message.find(query)
+      .populate('senderId', 'displayName role')
+      .populate('replyTo', 'content senderId')
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .sort({ createdAt: -1 });
+
+    return { messages: messages.reverse(), total };
+  }
+
+  static async editMessage(
+    messageId: string,
+    userId: string,
+    content: string
+  ): Promise<IMessage> {
+    const message = await Message.findById(messageId);
+    if (!message) {
+      throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
+    }
+
+    // Only sender can edit their own message
+    if (message.senderId?.toString() !== userId) {
+      throw new ForbiddenError('Cannot edit others messages', 'FORBIDDEN');
+    }
+
+    // Cannot edit system messages
+    if (message.messageType === 'system') {
+      throw new ForbiddenError('Cannot edit system messages', 'FORBIDDEN');
+    }
+
+    // Validate content
+    if (content.length < messageRules.minLength || content.length > messageRules.maxLength) {
+      throw new BadRequestError('Invalid message length', 'INVALID_LENGTH');
+    }
+
+    message.content = content.trim();
+    message.editedAt = new Date();
+    await message.save();
+
+    return message;
+  }
+
+  static async deleteMessage(
+    messageId: string,
+    adminId: string,
+    reason: string
+  ): Promise<IMessage> {
+    const message = await Message.findById(messageId);
+    if (!message) {
+      throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
+    }
+
+    message.deletedAt = new Date();
+    message.deletedBy = new Types.ObjectId(adminId);
+    message.visibility.userVisible = false;
+    await message.save();
+
+    // Audit log
+    await AuditService.log({
+      adminId,
+      action: 'message_deleted',
+      details: { messageId, originalContent: message.content },
+      reason,
+      chatRoomId: message.chatRoomId.toString(),
+      messageId,
+    });
+
+    return message;
+  }
+
+  static async forwardMessages(
+    messageIds: string[],
+    targetRoomId: string,
+    adminId: string,
+    note?: string
+  ): Promise<IMessage[]> {
+    const admin = await User.findById(adminId);
+    if (!admin || admin.role !== 'ADMIN') {
+      throw new ForbiddenError('Only admins can forward messages', 'FORBIDDEN');
+    }
+
+    const targetRoom = await ChatRoomService.getById(targetRoomId);
+    const forwardedMessages: IMessage[] = [];
+
+    for (const messageId of messageIds) {
+      const original = await Message.findById(messageId).populate('senderId', 'displayName');
+      if (!original) continue;
+
+      const sender = original.senderId as unknown as { displayName: string };
+
+      const forwarded = await Message.create({
+        senderId: new Types.ObjectId(adminId),
+        senderRole: 'ADMIN',
+        chatRoomId: new Types.ObjectId(targetRoomId),
+        chatType: targetRoom.type,
+        messageType: 'user',
+        content: original.content,
+        forwardedFrom: {
+          originalMessageId: original._id,
+          originalSenderId: original.senderId,
+          originalSenderName: sender?.displayName || 'Unknown',
+          originalChatType: original.chatType,
+          originalTimestamp: original.createdAt,
+          adminNote: note,
+        },
+        visibility: { userVisible: false, adminVisible: true },
+      });
+
+      forwardedMessages.push(forwarded);
+    }
+
+    // Audit log
+    await AuditService.log({
+      adminId,
+      action: 'message_forwarded',
+      details: { messageIds, targetRoomId, note },
+      reason: note || 'Messages forwarded',
+      chatRoomId: targetRoomId,
+    });
+
+    return forwardedMessages;
+  }
+
+  static async getMessageById(messageId: string): Promise<IMessage> {
+    const message = await Message.findById(messageId);
+    if (!message) {
+      throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
+    }
+    return message;
+  }
+}
+
