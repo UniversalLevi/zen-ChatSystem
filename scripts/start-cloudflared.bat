@@ -41,3 +41,4 @@ echo Or manually copy the URLs from the tunnel windows and run:
 echo   node scripts\update-cloudflared-env.js frontend-url backend-url
 echo.
 pause
+

@@ -46,3 +46,4 @@ Write-Host "  node scripts/auto-setup-cloudflared.js" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "Or manually copy the URLs from the tunnel windows and run:" -ForegroundColor Gray
 Write-Host "  node scripts/update-cloudflared-env.js frontend-url backend-url" -ForegroundColor Gray
+

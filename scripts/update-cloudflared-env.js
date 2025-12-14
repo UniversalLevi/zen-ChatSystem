@@ -71,3 +71,4 @@ console.log('\nNext steps:');
 console.log('  1. Restart your backend server');
 console.log('  2. Restart your frontend server');
 console.log(`  3. Access your app at: ${frontendUrl}`);
+
