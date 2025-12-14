@@ -41,10 +41,13 @@ Example:
 node scripts/update-cloudflared-env.js https://abc-123.trycloudflare.com https://def-456.trycloudflare.com
 ```
 
-### Step 3: Restart your servers
+### Step 3: Restart your servers ⚠️ IMPORTANT!
 
-1. Restart your backend server
-2. Restart your frontend server
+1. **Stop your frontend server** (Ctrl+C)
+2. **Restart your frontend server** - This is required for Next.js to pick up the new env variables!
+3. **Restart your backend server** (Ctrl+C and restart)
+
+**Note:** Next.js embeds `NEXT_PUBLIC_*` environment variables at server start, so you MUST restart the frontend after running the update script!
 
 ### Step 4: Share the URL!
 
@@ -83,8 +86,40 @@ Share the frontend URL (from the port 3000 tunnel) with your friend.
 - Make sure ports 5000 and 3000 are accessible (servers are running)
 
 ### CORS errors
+- The system now automatically detects Cloudflare Tunnel origins - no need to manually add them!
 - Make sure you restarted your backend server after updating the env files
-- Check that the frontend URL is in the CORS_ORIGIN in backend/.env
+- In development mode, the backend automatically accepts requests from Cloudflare Tunnel domains
+
+### "ERR_NAME_NOT_RESOLVED" or wrong URL errors
+- **You MUST restart your frontend server after running `update-cloudflared-env.js`!**
+- Next.js only reads `NEXT_PUBLIC_*` environment variables when the server starts
+- Make sure you ran the update script correctly: `node scripts/update-cloudflared-env.js <frontend-url> <backend-url>`
+- Check that `frontend/.env.local` contains the correct `NEXT_PUBLIC_API_URL` and `NEXT_PUBLIC_SOCKET_URL`
+- The backend URL should be the Cloudflare Tunnel URL for port 5000, NOT the frontend URL
+
+---
+
+## Switching Back to Localhost
+
+To switch back to localhost configuration:
+
+```bash
+node scripts/switch-to-localhost.js
+```
+
+Then restart both servers.
+
+---
+
+## How It Works
+
+The system automatically detects your environment:
+
+- **On localhost:** Uses `http://localhost:5000` for backend API/Socket
+- **On Cloudflare Tunnel:** Automatically uses the configured Cloudflare backend URL
+- **Backend CORS:** In development, automatically accepts requests from both localhost and Cloudflare Tunnel domains
+
+No manual configuration needed! Just set up the Cloudflare tunnels and the system adapts automatically.
 
 ---
 

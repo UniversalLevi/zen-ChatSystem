@@ -18,7 +18,38 @@ export const config = {
   },
   
   cors: {
-    origin: (process.env.CORS_ORIGIN || 'http://localhost:3000').split(',').map(o => o.trim()),
+    origin: (() => {
+      const origins = (process.env.CORS_ORIGIN || 'http://localhost:3000').split(',').map(o => o.trim());
+      
+      // In development, allow Cloudflare Tunnel origins dynamically
+      if (process.env.NODE_ENV === 'development' || !process.env.NODE_ENV) {
+        return (origin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
+          // Allow if in the configured list
+          if (origin && origins.includes(origin)) {
+            callback(null, true);
+            return;
+          }
+          
+          // Allow Cloudflare Tunnel origins in development
+          if (origin && origin.includes('trycloudflare.com')) {
+            callback(null, true);
+            return;
+          }
+          
+          // Allow localhost in development
+          if (origin && (origin.includes('localhost') || origin.includes('127.0.0.1'))) {
+            callback(null, true);
+            return;
+          }
+          
+          // Deny by default
+          callback(null, false);
+        };
+      }
+      
+      // Production: strict origin check (array format)
+      return origins;
+    })(),
   },
   
   rateLimit: {

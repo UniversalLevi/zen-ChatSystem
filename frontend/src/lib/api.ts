@@ -1,6 +1,60 @@
 import { ApiResponse, AuthTokens, User, ChatRoom, Message, MentorshipSession, AuditLog, PaginatedResponse } from '@/types';
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+/**
+ * Get API URL dynamically based on environment
+ * Works automatically for both localhost and Cloudflare Tunnel
+ */
+function getApiUrl(): string {
+  // Get env variable (set by update-cloudflared-env.js or .env.local)
+  const envUrl = process.env.NEXT_PUBLIC_API_URL;
+  
+  // Server-side (SSR): use env or default
+  if (typeof window === 'undefined') {
+    return envUrl || 'http://localhost:5000';
+  }
+  
+  // Client-side: detect environment dynamically
+  const currentOrigin = window.location.origin;
+  const isCloudflare = currentOrigin.includes('trycloudflare.com');
+  const isLocalhost = currentOrigin.includes('localhost') || currentOrigin.includes('127.0.0.1');
+  
+  // Priority 1: If env variable is set and points to Cloudflare or custom URL, use it
+  // (This is set by update-cloudflared-env.js when using Cloudflare Tunnel)
+  if (envUrl && (envUrl.includes('trycloudflare.com') || envUrl.includes('https://'))) {
+    return envUrl;
+  }
+  
+  // Priority 2: Auto-detect localhost
+  if (isLocalhost) {
+    // On localhost, always use localhost backend (ignore env if it's set to Cloudflare)
+    return 'http://localhost:5000';
+  }
+  
+  // Priority 3: On Cloudflare but env not configured properly
+  if (isCloudflare) {
+    if (!envUrl || envUrl === 'http://localhost:5000' || !envUrl.includes('trycloudflare.com')) {
+      console.error('❌ ERROR: Cloudflare Tunnel detected but NEXT_PUBLIC_API_URL not configured correctly!');
+      console.error(`Current origin: ${currentOrigin}`);
+      console.error(`Configured API URL: ${envUrl || 'NOT SET'}`);
+      console.error('\n📋 To fix this:');
+      console.error('  1. Get your backend Cloudflare Tunnel URL (from the port 5000 tunnel window)');
+      console.error('  2. Run: node scripts/update-cloudflared-env.js <frontend-url> <backend-url>');
+      console.error('  3. Stop and restart your frontend server (Next.js requires restart for env vars)');
+      console.error('\nExample:');
+      console.error('  node scripts/update-cloudflared-env.js https://abc-123.trycloudflare.com https://def-456.trycloudflare.com');
+      throw new Error('Backend URL not configured for Cloudflare Tunnel. Please see console for instructions.');
+    }
+    return envUrl;
+  }
+  
+  // Fallback: use env or default
+  return envUrl || 'http://localhost:5000';
+}
+
+// Get API URL dynamically - called per request to handle runtime environment changes
+function getApiUrlDynamic(): string {
+  return getApiUrl();
+}
 
 class ApiClient {
   private accessToken: string | null = null;
@@ -39,7 +93,8 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
-    const url = `${API_URL}/api${endpoint}`;
+    const apiUrl = getApiUrlDynamic();
+    const url = `${apiUrl}/api${endpoint}`;
     
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -76,7 +131,8 @@ class ApiClient {
   }
 
   private async refreshAccessToken(): Promise<void> {
-    const response = await fetch(`${API_URL}/api/auth/refresh`, {
+    const apiUrl = getApiUrlDynamic();
+    const response = await fetch(`${apiUrl}/api/auth/refresh`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken: this.refreshToken }),

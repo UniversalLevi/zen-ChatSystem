@@ -107,10 +107,17 @@ async function main() {
   updateEnvFiles(frontendUrl, backendUrl);
   
   console.log('\n✅ Setup complete!\n');
-  console.log('Next steps:');
-  console.log('  1. Restart your backend server');
-  console.log('  2. Restart your frontend server');
-  console.log(`  3. Share this URL with your friend: ${frontendUrl}\n`);
+  console.log('⚠️  IMPORTANT: Next.js requires a server restart to pick up env variables!');
+  console.log('\nNext steps:');
+  console.log('  1. Stop your frontend server (Ctrl+C)');
+  console.log('  2. Restart your frontend server: cd frontend && npm run dev');
+  console.log('  3. Restart your backend server (Ctrl+C and restart)');
+  console.log(`  4. Share this URL with your friend: ${frontendUrl}`);
+  console.log('\n💡 The system now automatically detects Cloudflare Tunnel!');
+  console.log('   The frontend will automatically use the correct backend URL.');
+  console.log('\n💡 To switch back to localhost, run:');
+  console.log('   node scripts/switch-to-localhost.js');
+  console.log('   (And restart both servers again)\n');
   
   rl.close();
 }

@@ -13,8 +13,9 @@ const app = express();
 const httpServer = createServer(app);
 
 // Middleware
+// CORS configuration: supports both function (for dynamic origins) and array (for static origins)
 app.use(cors({
-  origin: config.cors.origin,
+  origin: typeof config.cors.origin === 'function' ? config.cors.origin : config.cors.origin,
   credentials: true,
 }));
 app.use(express.json());
