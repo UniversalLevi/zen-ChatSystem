@@ -137,11 +137,11 @@ export class AuthService {
     const payload: TokenPayload = { userId, role };
 
     const accessToken = jwt.sign(payload, config.jwt.accessSecret, {
-      expiresIn: config.jwt.accessExpiresIn,
+      expiresIn: config.jwt.accessExpiresIn as string,
     });
 
     const refreshToken = jwt.sign(payload, config.jwt.refreshSecret, {
-      expiresIn: config.jwt.refreshExpiresIn,
+      expiresIn: config.jwt.refreshExpiresIn as string,
     });
 
     return { accessToken, refreshToken };

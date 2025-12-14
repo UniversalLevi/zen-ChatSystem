@@ -22,7 +22,7 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
         return;
       }
 
-      await ChatRoomService.startMonitoring(roomId, userId, silent);
+      await ChatRoomService.enableMonitoring(roomId, userId, silent);
       
       // Join the room to receive messages
       socket.join(roomId);
@@ -49,7 +49,7 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
   // Stop monitoring
   socket.on('admin:stop_monitor', async ({ roomId }) => {
     try {
-      await ChatRoomService.stopMonitoring(roomId, userId);
+      await ChatRoomService.disableMonitoring(roomId, userId);
       
       socket.leave(`monitor:${roomId}`);
       socket.emit('monitoring_stopped', { roomId });

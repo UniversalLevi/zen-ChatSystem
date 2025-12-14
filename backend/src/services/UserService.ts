@@ -73,7 +73,7 @@ export class UserService {
     // Update only provided permissions
     Object.entries(permissions).forEach(([key, value]) => {
       if (value !== undefined) {
-        (user.permissions as Record<string, boolean>)[key] = value;
+        (user.permissions as unknown as Record<string, boolean>)[key] = value;
       }
     });
 
