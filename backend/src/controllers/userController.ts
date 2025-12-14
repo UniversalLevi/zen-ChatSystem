@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import { UserService, ModerationService } from '../services';
+import { UserService, ModerationService, AuthService } from '../services';
 import { AuthenticatedRequest } from '../types';
+import { AuditService } from '../services/AuditService';
 
 export const getAllUsers = async (
   req: AuthenticatedRequest,
@@ -147,6 +148,113 @@ export const updateStatus = async (
         banType: user.banType,
         statusReason: user.statusReason,
         statusExpiresAt: user.statusExpiresAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createAdmin = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { email, password, displayName } = req.body;
+    const adminId = req.user!.userId;
+
+    if (!email || !password || !displayName) {
+      res.status(400).json({
+        success: false,
+        error: 'Email, password, and display name are required',
+      });
+      return;
+    }
+
+    if (password.length < 8) {
+      res.status(400).json({
+        success: false,
+        error: 'Password must be at least 8 characters',
+      });
+      return;
+    }
+
+    const admin = await AuthService.createAdmin(email, password, displayName);
+
+    // Audit log
+    await AuditService.log({
+      adminId,
+      action: 'permission_changed',
+      details: { userId: admin._id.toString(), newRole: 'ADMIN' },
+      reason: `Created new admin: ${displayName}`,
+      targetUserId: admin._id.toString(),
+    });
+
+    res.status(201).json({
+      success: true,
+      data: {
+        _id: admin._id,
+        email: admin.email,
+        displayName: admin.displayName,
+        role: admin.role,
+        status: admin.status,
+        permissions: admin.permissions,
+        createdAt: admin.createdAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateRole = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { role } = req.body;
+    const adminId = req.user!.userId;
+
+    if (!role || !['USER', 'ADMIN'].includes(role)) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid role. Must be USER or ADMIN',
+      });
+      return;
+    }
+
+    const user = await UserService.getById(id);
+    const oldRole = user.role;
+
+    // Prevent changing own role
+    if (id === adminId) {
+      res.status(400).json({
+        success: false,
+        error: 'Cannot change your own role',
+      });
+      return;
+    }
+
+    const updatedUser = await UserService.updateRole(id, role);
+
+    // Audit log
+    await AuditService.log({
+      adminId,
+      action: 'permission_changed',
+      details: { userId: id, oldRole, newRole: role },
+      reason: `Changed user role from ${oldRole} to ${role}`,
+      targetUserId: id,
+    });
+
+    res.json({
+      success: true,
+      data: {
+        _id: updatedUser._id,
+        displayName: updatedUser.displayName,
+        role: updatedUser.role,
       },
     });
   } catch (error) {

@@ -145,6 +145,25 @@ export class UserService {
     return user;
   }
 
+  static async updateRole(
+    userId: string,
+    role: 'USER' | 'ADMIN'
+  ): Promise<IUser> {
+    const user = await this.getById(userId);
+
+    // Prevent demoting the last admin
+    if (user.role === 'ADMIN' && role === 'USER') {
+      const adminCount = await User.countDocuments({ role: 'ADMIN' });
+      if (adminCount <= 1) {
+        throw new BadRequestError('Cannot demote the last admin', 'LAST_ADMIN');
+      }
+    }
+
+    user.role = role;
+    await user.save();
+    return user;
+  }
+
   static isAdmin(user: IUser): boolean {
     return user.role === 'ADMIN';
   }

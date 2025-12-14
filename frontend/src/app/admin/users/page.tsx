@@ -50,6 +50,12 @@ export default function AdminUsersPage() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [showFilters, setShowFilters] = useState(false);
   
+  // Create Admin modal state
+  const [showCreateAdminModal, setShowCreateAdminModal] = useState(false);
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [newAdminDisplayName, setNewAdminDisplayName] = useState('');
+  
   // Timeout modal state
   const [showTimeoutModal, setShowTimeoutModal] = useState(false);
   const [timeoutDuration, setTimeoutDuration] = useState(30);
@@ -173,6 +179,51 @@ export default function AdminUsersPage() {
     }
   };
 
+  const handleCreateAdmin = async () => {
+    if (!newAdminEmail || !newAdminPassword || !newAdminDisplayName) {
+      toast.error('All fields required', 'Please fill in all fields');
+      return;
+    }
+
+    if (newAdminPassword.length < 8) {
+      toast.error('Password too short', 'Password must be at least 8 characters');
+      return;
+    }
+
+    setActionLoading(true);
+    try {
+      await api.createAdmin(newAdminEmail, newAdminPassword, newAdminDisplayName);
+      toast.success('Admin created', 'New admin account has been created');
+      await loadUsers();
+      setShowCreateAdminModal(false);
+      setNewAdminEmail('');
+      setNewAdminPassword('');
+      setNewAdminDisplayName('');
+    } catch (error: any) {
+      console.error('Failed to create admin:', error);
+      toast.error('Failed to create admin', error?.message || 'Please try again');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleUpdateRole = async (userId: string, newRole: 'USER' | 'ADMIN') => {
+    setActionLoading(true);
+    try {
+      await api.updateUserRole(userId, newRole);
+      toast.success('Role updated', `User role changed to ${newRole}`);
+      await loadUsers();
+      if (selectedUser?._id === userId) {
+        setSelectedUser({ ...selectedUser, role: newRole });
+      }
+    } catch (error: any) {
+      console.error('Failed to update role:', error);
+      toast.error('Failed to update role', error?.message || 'Please try again');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleCopyId = (id: string) => {
     navigator.clipboard.writeText(id);
     toast.success('Copied', 'User ID copied to clipboard');
@@ -226,14 +277,24 @@ export default function AdminUsersPage() {
               {totalUsers} total users • Page {currentPage} of {totalPages}
             </p>
           </div>
-          <button 
-            type="button"
-            onClick={loadUsers} 
-            className="px-4 py-2.5 rounded-xl font-medium transition-all duration-200 bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 flex items-center justify-center gap-2"
-          >
-            <RefreshCw className={clsx('w-4 h-4', loading && 'animate-spin')} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
+          <div className="flex gap-2">
+            <button 
+              type="button"
+              onClick={() => setShowCreateAdminModal(true)}
+              className="px-4 py-2.5 rounded-xl font-medium transition-all duration-200 bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-500/30 flex items-center justify-center gap-2"
+            >
+              <Shield className="w-4 h-4" />
+              <span className="hidden sm:inline">Create Admin</span>
+            </button>
+            <button 
+              type="button"
+              onClick={loadUsers} 
+              className="px-4 py-2.5 rounded-xl font-medium transition-all duration-200 bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 flex items-center justify-center gap-2"
+            >
+              <RefreshCw className={clsx('w-4 h-4', loading && 'animate-spin')} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
         </div>
 
         {/* Search & Filter */}
@@ -591,7 +652,22 @@ export default function AdminUsersPage() {
                     <InfoRow
                       icon={<Shield className="w-4 h-4" />}
                       label="Role"
-                      value={<span className="capitalize">{selectedUser.role.toLowerCase()}</span>}
+                      value={
+                        <div className="flex items-center gap-2">
+                          <span className="capitalize">{selectedUser.role.toLowerCase()}</span>
+                          {selectedUser._id !== user?._id && (
+                            <select
+                              value={selectedUser.role}
+                              onChange={(e) => handleUpdateRole(selectedUser._id, e.target.value as 'USER' | 'ADMIN')}
+                              disabled={actionLoading}
+                              className="ml-2 px-2 py-1 text-xs rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
+                            >
+                              <option value="USER">USER</option>
+                              <option value="ADMIN">ADMIN</option>
+                            </select>
+                          )}
+                        </div>
+                      }
                     />
                     <InfoRow
                       icon={<Activity className="w-4 h-4" />}
@@ -646,6 +722,21 @@ export default function AdminUsersPage() {
                 {/* Actions Tab */}
                 {activeTab === 'actions' && (
                   <div className="space-y-2">
+                    {selectedUser._id !== user?._id && (
+                      <ActionButton
+                        icon={<Shield className="w-5 h-5" />}
+                        label={selectedUser.role === 'ADMIN' ? 'Demote to User' : 'Promote to Admin'}
+                        description={selectedUser.role === 'ADMIN' ? 'Remove admin privileges' : 'Grant admin privileges'}
+                        onClick={() => {
+                          const newRole = selectedUser.role === 'ADMIN' ? 'USER' : 'ADMIN';
+                          if (confirm(`Are you sure you want to ${newRole === 'ADMIN' ? 'promote' : 'demote'} this user?`)) {
+                            handleUpdateRole(selectedUser._id, newRole);
+                          }
+                        }}
+                        loading={actionLoading}
+                        color={selectedUser.role === 'ADMIN' ? 'warning' : 'default'}
+                      />
+                    )}
                     {getStatusInfo(selectedUser).canRevoke && (
                       <ActionButton
                         icon={<Undo2 className="w-5 h-5" />}
@@ -979,6 +1070,100 @@ export default function AdminUsersPage() {
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : (
                     'Confirm'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Create Admin Modal */}
+        {showCreateAdminModal && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
+            <div
+              className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+              onClick={() => setShowCreateAdminModal(false)}
+            />
+            <div className="relative surface-elevated rounded-2xl p-6 w-full max-w-md animate-slide-up">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-12 h-12 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
+                  <Shield className="w-6 h-6" />
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold text-zinc-100">Create New Admin</h3>
+                  <p className="text-sm text-zinc-500">Create a new administrator account</p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-zinc-400 mb-2">
+                    Display Name
+                  </label>
+                  <input
+                    type="text"
+                    value={newAdminDisplayName}
+                    onChange={(e) => setNewAdminDisplayName(e.target.value)}
+                    className="input-field w-full"
+                    placeholder="Admin Name"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-zinc-400 mb-2">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={newAdminEmail}
+                    onChange={(e) => setNewAdminEmail(e.target.value)}
+                    className="input-field w-full"
+                    placeholder="admin@example.com"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-zinc-400 mb-2">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    value={newAdminPassword}
+                    onChange={(e) => setNewAdminPassword(e.target.value)}
+                    className="input-field w-full"
+                    placeholder="At least 8 characters"
+                    minLength={8}
+                  />
+                  <p className="text-xs text-zinc-600 mt-1">Must be at least 8 characters</p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 mt-6">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowCreateAdminModal(false);
+                    setNewAdminEmail('');
+                    setNewAdminPassword('');
+                    setNewAdminDisplayName('');
+                  }}
+                  className="flex-1 px-4 py-2.5 rounded-xl font-medium transition-all duration-200 bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateAdmin}
+                  disabled={actionLoading || !newAdminEmail || !newAdminPassword || !newAdminDisplayName}
+                  className="flex-1 px-4 py-2.5 rounded-xl font-medium transition-all duration-200 bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 hover:bg-indigo-500/30 flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {actionLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <>
+                      <Shield className="w-4 h-4" />
+                      Create Admin
+                    </>
                   )}
                 </button>
               </div>

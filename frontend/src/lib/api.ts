@@ -221,6 +221,20 @@ class ApiClient {
     });
   }
 
+  async createAdmin(email: string, password: string, displayName: string) {
+    return this.request<ApiResponse<User>>('/users/admin', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, displayName }),
+    });
+  }
+
+  async updateUserRole(userId: string, role: 'USER' | 'ADMIN') {
+    return this.request<ApiResponse<User>>(`/users/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+  }
+
   // Chat Rooms (Admin)
   async getChatRooms() {
     return this.request<ApiResponse<ChatRoom[]>>('/chat/rooms');
