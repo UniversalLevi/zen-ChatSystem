@@ -182,7 +182,7 @@ export default function AdminMonitorPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium truncate">
-                        {room.type === 'public' ? 'Public Chat' : room.roomKey.split(':').pop()}
+                        {room.name || (room.type === 'public' ? 'Public Chat' : room.roomKey.split(':').pop()?.replace(/-\d+$/, ''))}
                       </div>
                       <div className="text-xs text-zinc-600 truncate">
                         {room.type}

@@ -67,8 +67,11 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
         replyTo,
       });
 
-      // Populate sender info
-      const populatedMessage = await message.populate('senderId', 'displayName role');
+      // Populate sender info and reply
+      const populatedMessage = await message.populate([
+        { path: 'senderId', select: 'displayName role' },
+        { path: 'replyTo', select: 'content senderId', populate: { path: 'senderId', select: 'displayName' } }
+      ]);
 
       // Emit to room
       io.to(roomId).emit('new_message', populatedMessage);

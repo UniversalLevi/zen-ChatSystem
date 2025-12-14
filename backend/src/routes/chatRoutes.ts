@@ -3,9 +3,16 @@ import {
   getRooms,
   getRoomMessages,
   createOrGetDM,
+  createRoom,
+  deleteRoom,
   deleteMessage,
   lockRoom,
+  unlockRoom,
+  startMonitoring,
+  stopMonitoring,
   getPublicRoom,
+  addParticipant,
+  removeParticipant,
 } from '../controllers/chatController';
 import { authenticate, requireAdmin } from '../middleware/auth';
 
@@ -13,14 +20,22 @@ const router = Router();
 
 router.use(authenticate);
 
+// User routes
 router.get('/rooms', getRooms);
 router.get('/rooms/public', getPublicRoom);
 router.get('/rooms/:roomId/messages', getRoomMessages);
 router.post('/rooms/dm', createOrGetDM);
+// Users can delete their own messages (controller checks ownership)
+router.delete('/messages/:id', deleteMessage);
 
 // Admin only routes
-router.delete('/messages/:id', requireAdmin, deleteMessage);
-router.post('/rooms/:roomId/lock', requireAdmin, lockRoom);
+router.post('/rooms', requireAdmin, createRoom);
+router.delete('/rooms/:roomId', requireAdmin, deleteRoom);
+router.patch('/rooms/:roomId/lock', requireAdmin, lockRoom);
+router.patch('/rooms/:roomId/unlock', requireAdmin, unlockRoom);
+router.post('/rooms/:roomId/monitor', requireAdmin, startMonitoring);
+router.delete('/rooms/:roomId/monitor', requireAdmin, stopMonitoring);
+router.post('/rooms/:roomId/participants', requireAdmin, addParticipant);
+router.delete('/rooms/:roomId/participants/:userId', requireAdmin, removeParticipant);
 
 export default router;
-

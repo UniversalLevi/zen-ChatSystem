@@ -2,10 +2,10 @@ import { ApiResponse, AuthTokens, User, ChatRoom, Message, MentorshipSession, Au
 
 /**
  * Get API URL dynamically based on environment
- * Works automatically for both localhost and Cloudflare Tunnel
+ * Supports: localhost, Cloudflare Tunnel, and production VPS deployment
  */
 function getApiUrl(): string {
-  // Get env variable (set by update-cloudflared-env.js or .env.local)
+  // Get env variable
   const envUrl = process.env.NEXT_PUBLIC_API_URL;
   
   // Server-side (SSR): use env or default
@@ -15,40 +15,26 @@ function getApiUrl(): string {
   
   // Client-side: detect environment dynamically
   const currentOrigin = window.location.origin;
-  const isCloudflare = currentOrigin.includes('trycloudflare.com');
   const isLocalhost = currentOrigin.includes('localhost') || currentOrigin.includes('127.0.0.1');
   
-  // Priority 1: If env variable is set and points to Cloudflare or custom URL, use it
-  // (This is set by update-cloudflared-env.js when using Cloudflare Tunnel)
-  if (envUrl && (envUrl.includes('trycloudflare.com') || envUrl.includes('https://'))) {
+  // Priority 1: If env variable is set (production or custom setup), use it
+  if (envUrl && envUrl !== 'http://localhost:5000' && !isLocalhost) {
     return envUrl;
   }
   
-  // Priority 2: Auto-detect localhost
+  // Priority 2: Localhost development
   if (isLocalhost) {
-    // On localhost, always use localhost backend (ignore env if it's set to Cloudflare)
     return 'http://localhost:5000';
   }
   
-  // Priority 3: On Cloudflare but env not configured properly
-  if (isCloudflare) {
-    if (!envUrl || envUrl === 'http://localhost:5000' || !envUrl.includes('trycloudflare.com')) {
-      console.error('❌ ERROR: Cloudflare Tunnel detected but NEXT_PUBLIC_API_URL not configured correctly!');
-      console.error(`Current origin: ${currentOrigin}`);
-      console.error(`Configured API URL: ${envUrl || 'NOT SET'}`);
-      console.error('\n📋 To fix this:');
-      console.error('  1. Get your backend Cloudflare Tunnel URL (from the port 5000 tunnel window)');
-      console.error('  2. Run: node scripts/update-cloudflared-env.js <frontend-url> <backend-url>');
-      console.error('  3. Stop and restart your frontend server (Next.js requires restart for env vars)');
-      console.error('\nExample:');
-      console.error('  node scripts/update-cloudflared-env.js https://abc-123.trycloudflare.com https://def-456.trycloudflare.com');
-      throw new Error('Backend URL not configured for Cloudflare Tunnel. Please see console for instructions.');
-    }
+  // Priority 3: Production - derive API URL from current origin
+  // Assumes backend is on same domain with /api prefix OR on port 5000
+  if (envUrl) {
     return envUrl;
   }
   
-  // Fallback: use env or default
-  return envUrl || 'http://localhost:5000';
+  // Fallback: try same origin (for reverse proxy setups)
+  return currentOrigin;
 }
 
 // Get API URL dynamically - called per request to handle runtime environment changes
@@ -294,6 +280,79 @@ class ApiClient {
 
   async searchUsers(query: string, page = 1) {
     return this.request<PaginatedResponse<User>>(`/search/users?q=${encodeURIComponent(query)}&page=${page}`);
+  }
+
+  // Room Management (Admin)
+  async createRoom(name: string, type: string, description?: string) {
+    return this.request<ApiResponse<ChatRoom>>('/chat/rooms', {
+      method: 'POST',
+      body: JSON.stringify({ name, type, description }),
+    });
+  }
+
+  async deleteRoom(roomId: string) {
+    return this.request<ApiResponse<{ success: boolean }>>(`/chat/rooms/${roomId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async lockRoom(roomId: string, reason: string) {
+    return this.request<ApiResponse<ChatRoom>>(`/chat/rooms/${roomId}/lock`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
+    });
+  }
+
+  async unlockRoom(roomId: string) {
+    return this.request<ApiResponse<ChatRoom>>(`/chat/rooms/${roomId}/unlock`, {
+      method: 'PATCH',
+    });
+  }
+
+  async startMonitoring(roomId: string, silent = true) {
+    return this.request<ApiResponse<ChatRoom>>(`/chat/rooms/${roomId}/monitor`, {
+      method: 'POST',
+      body: JSON.stringify({ silent }),
+    });
+  }
+
+  async stopMonitoring(roomId: string) {
+    return this.request<ApiResponse<ChatRoom>>(`/chat/rooms/${roomId}/monitor`, {
+      method: 'DELETE',
+    });
+  }
+
+  async addParticipant(roomId: string, userId: string) {
+    return this.request<ApiResponse<ChatRoom>>(`/chat/rooms/${roomId}/participants`, {
+      method: 'POST',
+      body: JSON.stringify({ userId }),
+    });
+  }
+
+  async removeParticipant(roomId: string, userId: string) {
+    return this.request<ApiResponse<ChatRoom>>(`/chat/rooms/${roomId}/participants/${userId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Support Tickets
+  async createSupportTicket(subject: string, message: string, punishmentId?: string) {
+    return this.request<ApiResponse<{ ticketId: string }>>('/support/tickets', {
+      method: 'POST',
+      body: JSON.stringify({ subject, message, punishmentId }),
+    });
+  }
+
+  async getSupportTickets(page = 1, status?: string) {
+    const params = new URLSearchParams({ page: String(page) });
+    if (status) params.set('status', status);
+    return this.request<PaginatedResponse<{
+      _id: string;
+      userId: { _id: string; displayName: string };
+      subject: string;
+      status: string;
+      createdAt: string;
+    }>>(`/support/tickets?${params}`);
   }
 }
 

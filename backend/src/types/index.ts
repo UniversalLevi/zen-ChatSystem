@@ -20,7 +20,12 @@ export type AuditAction =
   | 'mentorship_started' 
   | 'mentorship_ended'
   | 'permission_changed' 
-  | 'room_locked' 
+  | 'room_locked'
+  | 'room_unlocked'
+  | 'room_deleted'
+  | 'create_room'
+  | 'participant_added'
+  | 'participant_removed'
   | 'display_override_used';
 
 export interface UserPermissions {

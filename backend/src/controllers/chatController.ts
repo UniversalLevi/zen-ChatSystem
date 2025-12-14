@@ -1,7 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
-import { ChatRoomService, ChatService } from '../services';
+import { ChatRoomService, ChatService, AuditService } from '../services';
 import { AuthenticatedRequest } from '../types';
 import { canAccessRoom, canCreateDM } from '../guards/roomGuards';
+import { emitToRoom } from '../socket';
 
 export const getRooms = async (
   req: AuthenticatedRequest,
@@ -96,6 +97,63 @@ export const createOrGetDM = async (
   }
 };
 
+export const createRoom = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const adminId = req.user!.userId;
+    const { name, type, description } = req.body;
+
+    // Allow public, admin_internal, and mentorship rooms to be created
+    if (!['public', 'admin_internal', 'mentorship'].includes(type)) {
+      res.status(400).json({ success: false, error: 'Invalid room type' });
+      return;
+    }
+
+    const room = await ChatRoomService.createRoom(type, name, description, adminId);
+
+    await AuditService.log({
+      adminId,
+      action: 'create_room',
+      details: {
+        roomId: room._id,
+        roomType: type,
+        roomName: name,
+      },
+      reason: 'Created new chat room',
+    });
+
+    res.json({
+      success: true,
+      data: room,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteRoom = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { roomId } = req.params;
+    const adminId = req.user!.userId;
+
+    await ChatRoomService.deleteRoom(roomId, adminId);
+
+    res.json({
+      success: true,
+      data: { success: true },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deleteMessage = async (
   req: AuthenticatedRequest,
   res: Response,
@@ -103,10 +161,15 @@ export const deleteMessage = async (
 ): Promise<void> => {
   try {
     const { id } = req.params;
-    const adminId = req.user!.userId;
+    const userId = req.user!.userId;
+    const userRole = req.user!.role;
     const { reason } = req.body;
 
-    const message = await ChatService.deleteMessage(id, adminId, reason || 'Removed by admin');
+    // Users can delete their own messages, admins can delete any
+    const message = await ChatService.deleteMessage(id, userId, reason || 'Deleted', userRole);
+
+    // Emit real-time update to all users in the room
+    emitToRoom(message.chatRoomId.toString(), 'message_deleted', { messageId: id });
 
     res.json({
       success: true,
@@ -127,15 +190,72 @@ export const lockRoom = async (
     const adminId = req.user!.userId;
     const { reason } = req.body;
 
-    const room = await ChatRoomService.lockRoom(roomId, reason, adminId);
+    const room = await ChatRoomService.lockRoom(roomId, reason || 'Locked by admin', adminId);
 
     res.json({
       success: true,
-      data: {
-        _id: room._id,
-        isLocked: room.isLocked,
-        lockReason: room.lockReason,
-      },
+      data: room,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const unlockRoom = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { roomId } = req.params;
+    const adminId = req.user!.userId;
+
+    const room = await ChatRoomService.unlockRoom(roomId, adminId);
+
+    res.json({
+      success: true,
+      data: room,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const startMonitoring = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { roomId } = req.params;
+    const adminId = req.user!.userId;
+    const { silent = true } = req.body;
+
+    const room = await ChatRoomService.enableMonitoring(roomId, adminId, silent);
+
+    res.json({
+      success: true,
+      data: room,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const stopMonitoring = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { roomId } = req.params;
+    const adminId = req.user!.userId;
+
+    const room = await ChatRoomService.disableMonitoring(roomId, adminId);
+
+    res.json({
+      success: true,
+      data: room,
     });
   } catch (error) {
     next(error);
@@ -159,3 +279,43 @@ export const getPublicRoom = async (
   }
 };
 
+export const addParticipant = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { roomId } = req.params;
+    const { userId } = req.body;
+    const adminId = req.user!.userId;
+
+    const room = await ChatRoomService.addParticipant(roomId, userId, adminId);
+
+    res.json({
+      success: true,
+      data: room,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const removeParticipant = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { roomId, userId } = req.params;
+    const adminId = req.user!.userId;
+
+    const room = await ChatRoomService.removeParticipant(roomId, userId, adminId);
+
+    res.json({
+      success: true,
+      data: room,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

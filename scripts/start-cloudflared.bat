@@ -42,3 +42,6 @@ echo   node scripts\update-cloudflared-env.js frontend-url backend-url
 echo.
 pause
 
+
+
+

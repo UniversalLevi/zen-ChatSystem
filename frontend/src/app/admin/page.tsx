@@ -74,6 +74,10 @@ export default function AdminDashboard() {
     }
   }, [isAuthenticated, user]);
 
+  const handleNavigation = (path: string) => {
+    router.push(path);
+  };
+
   if (!mounted || isLoading || !isAuthenticated || user?.role !== 'ADMIN') {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -94,7 +98,7 @@ export default function AdminDashboard() {
             <span>{new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
           </div>
           <h1 className="text-3xl font-bold text-zinc-100 mb-2">Welcome back, {user.displayName}</h1>
-          <p className="text-zinc-500">Here's what's happening with your platform today.</p>
+          <p className="text-zinc-500">Here&apos;s what&apos;s happening with your platform today.</p>
         </div>
 
         {/* Stats Grid */}
@@ -134,25 +138,25 @@ export default function AdminDashboard() {
               icon={<Users className="w-5 h-5" />}
               title="Manage Users"
               description="Permissions & status"
-              onClick={() => router.push('/admin/users')}
+              onClick={() => handleNavigation('/admin/users')}
             />
             <QuickAction
               icon={<MessageSquare className="w-5 h-5" />}
               title="Monitor Chats"
               description="Real-time oversight"
-              onClick={() => router.push('/admin/monitor')}
+              onClick={() => handleNavigation('/admin/monitor')}
             />
             <QuickAction
               icon={<GraduationCap className="w-5 h-5" />}
               title="Mentorship"
               description="Sessions & notes"
-              onClick={() => router.push('/admin/mentorship')}
+              onClick={() => handleNavigation('/admin/mentorship')}
             />
             <QuickAction
               icon={<FileText className="w-5 h-5" />}
               title="Audit Logs"
               description="Activity history"
-              onClick={() => router.push('/admin/audit')}
+              onClick={() => handleNavigation('/admin/audit')}
             />
           </div>
         </div>
@@ -182,7 +186,7 @@ function StatCard({
   };
 
   return (
-    <div className="surface rounded-2xl p-5 surface-hover transition-all duration-300">
+    <div className="surface rounded-2xl p-5 hover:bg-zinc-800/30 transition-all duration-300 border border-transparent hover:border-zinc-700/50">
       <div className="flex items-start justify-between mb-4">
         <div className={`w-10 h-10 rounded-xl border ${colorClasses[color]} flex items-center justify-center`}>
           {icon}
@@ -213,8 +217,9 @@ function QuickAction({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="surface rounded-xl p-4 text-left surface-hover transition-all duration-300 group flex items-center gap-4"
+      className="surface rounded-xl p-4 text-left hover:bg-zinc-800/30 transition-all duration-300 group flex items-center gap-4 border border-transparent hover:border-zinc-700/50 w-full"
     >
       <div className="w-10 h-10 rounded-lg bg-zinc-800/50 flex items-center justify-center text-zinc-400 group-hover:text-copper-500 group-hover:bg-copper-500/10 transition-colors">
         {icon}

@@ -5,6 +5,8 @@ export interface IChatRoom extends Document {
   _id: Types.ObjectId;
   type: ChatType;
   roomKey: string;
+  name?: string;
+  description?: string;
   isPublic: boolean;
   participants: Types.ObjectId[];
   mentorshipSessionId?: Types.ObjectId;
@@ -30,6 +32,12 @@ const chatRoomSchema = new Schema<IChatRoom>(
       type: String,
       required: true,
       unique: true,
+    },
+    name: {
+      type: String,
+    },
+    description: {
+      type: String,
     },
     isPublic: {
       type: Boolean,

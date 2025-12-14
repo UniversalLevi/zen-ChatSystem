@@ -81,9 +81,10 @@ export async function canSendMessage(
   }
 
   // 5. Mentorship Session State Check
-  if (room.type === 'mentorship') {
+  // Only enforce session check if the room has a linked mentorship session
+  if (room.type === 'mentorship' && room.mentorshipSessionId) {
     const session = await MentorshipService.getByRoomId(roomId);
-    if (!session || session.status !== 'active') {
+    if (session && session.status !== 'active') {
       return reject('SESSION_NOT_ACTIVE');
     }
   }

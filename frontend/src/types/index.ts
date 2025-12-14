@@ -1,8 +1,10 @@
 export type UserRole = 'USER' | 'ADMIN';
 export type UserStatus = 'active' | 'muted' | 'timed_out' | 'banned';
-export type ChatType = 'public' | 'user_dm' | 'admin_dm' | 'mentorship' | 'admin_internal';
+export type ChatType = 'public' | 'user_dm' | 'admin_dm' | 'mentorship' | 'admin_internal' | 'restricted';
 export type MessageType = 'user' | 'system';
 export type MentorshipStatus = 'scheduled' | 'active' | 'paused' | 'ended';
+export type PunishmentType = 'mute' | 'timeout' | 'soft_ban' | 'hard_ban';
+export type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 
 export interface User {
   _id: string;
@@ -11,8 +13,12 @@ export interface User {
   displayName: string;
   role: UserRole;
   status: UserStatus;
+  banType?: 'soft' | 'hard';
+  statusExpiresAt?: string;
+  statusReason?: string;
   permissions: UserPermissions;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface UserPermissions {
@@ -51,6 +57,8 @@ export interface ChatRoom {
   _id: string;
   type: ChatType;
   roomKey: string;
+  name?: string;
+  description?: string;
   isPublic: boolean;
   participants: string[];
   mentorshipSessionId?: string;
@@ -72,6 +80,34 @@ export interface MentorshipSession {
   adminNotes?: string;
   messageCount: number;
   createdAt: string;
+}
+
+export interface Punishment {
+  _id: string;
+  userId: string | { _id: string; displayName: string };
+  adminId: string | { _id: string; displayName: string };
+  type: PunishmentType;
+  reason: string;
+  adminNotes?: string;
+  startedAt: string;
+  expiresAt?: string;
+  revokedAt?: string;
+  revokedBy?: string | { _id: string; displayName: string };
+  revokeReason?: string;
+  isActive: boolean;
+}
+
+export interface SupportTicket {
+  _id: string;
+  userId: string | { _id: string; displayName: string };
+  subject: string;
+  message: string;
+  punishmentId?: string | Punishment;
+  status: TicketStatus;
+  assignedTo?: string | { _id: string; displayName: string };
+  resolution?: string;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface AuditLog {
@@ -104,4 +140,3 @@ export interface PaginatedResponse<T> extends ApiResponse<T[]> {
     totalPages: number;
   };
 }
-

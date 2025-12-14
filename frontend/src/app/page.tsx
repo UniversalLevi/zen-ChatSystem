@@ -21,10 +21,14 @@ export default function Home() {
     }
   }, [mounted, isLoading, isAuthenticated, router]);
 
+  const handleNavigation = (path: string) => {
+    router.push(path);
+  };
+
   if (!mounted || isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="w-10 h-10 rounded-xl bg-gradient-copper flex items-center justify-center animate-pulse-slow">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-copper-500 to-copper-600 flex items-center justify-center animate-pulse">
           <MessageSquare className="w-5 h-5 text-charcoal-950" />
         </div>
       </div>
@@ -49,14 +53,16 @@ export default function Home() {
           
           <div className="flex items-center gap-3">
             <button
-              onClick={() => router.push('/auth/login')}
-              className="btn btn-ghost"
+              type="button"
+              onClick={() => handleNavigation('/auth/login')}
+              className="px-5 py-2.5 rounded-xl font-medium transition-all duration-300 bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 hover:text-white"
             >
               Sign In
             </button>
             <button
-              onClick={() => router.push('/auth/register')}
-              className="btn btn-copper"
+              type="button"
+              onClick={() => handleNavigation('/auth/register')}
+              className="px-5 py-2.5 rounded-xl font-medium transition-all duration-300 bg-gradient-to-r from-copper-500 to-copper-600 text-charcoal-950 hover:from-copper-400 hover:to-copper-500 shadow-lg shadow-copper-500/20"
             >
               Get Started
             </button>
@@ -66,8 +72,8 @@ export default function Home() {
         {/* Hero Section */}
         <div className="grid lg:grid-cols-2 gap-16 items-center min-h-[70vh]">
           <div className="animate-slide-up">
-            <div className="badge badge-copper mb-6 inline-flex items-center gap-2">
-              <Sparkles className="w-3 h-3" />
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-copper-500/10 border border-copper-500/20 text-copper-500 text-sm font-medium mb-6">
+              <Sparkles className="w-3.5 h-3.5" />
               Real-time Communication
             </div>
             
@@ -87,15 +93,17 @@ export default function Home() {
 
             <div className="flex flex-wrap gap-4 mb-12">
               <button
-                onClick={() => router.push('/auth/register')}
-                className="btn btn-copper px-8 py-3.5 text-base flex items-center gap-2"
+                type="button"
+                onClick={() => handleNavigation('/auth/register')}
+                className="px-8 py-3.5 rounded-xl font-medium transition-all duration-300 bg-gradient-to-r from-copper-500 to-copper-600 text-charcoal-950 hover:from-copper-400 hover:to-copper-500 shadow-lg shadow-copper-500/20 flex items-center gap-2"
               >
                 Start Free
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button
-                onClick={() => router.push('/auth/login')}
-                className="btn btn-ghost px-8 py-3.5 text-base"
+                type="button"
+                onClick={() => handleNavigation('/auth/login')}
+                className="px-8 py-3.5 rounded-xl font-medium transition-all duration-300 bg-white/5 text-zinc-300 border border-white/10 hover:bg-white/10 hover:text-white"
               >
                 I have an account
               </button>
@@ -137,7 +145,7 @@ export default function Home() {
                   <div className="flex gap-3">
                     <div className="avatar w-8 h-8 text-sm">A</div>
                     <div className="message-other rounded-2xl rounded-tl-md px-4 py-2.5 max-w-[80%]">
-                      <div className="text-sm text-zinc-300">Hey everyone! How's the project going?</div>
+                      <div className="text-sm text-zinc-300">Hey everyone! How&apos;s the project going?</div>
                     </div>
                   </div>
                   
@@ -154,7 +162,7 @@ export default function Home() {
                         <span className="text-sm font-medium text-indigo-400">Mentor</span>
                         <span className="badge badge-admin text-[10px]">ADMIN</span>
                       </div>
-                      <div className="text-sm text-zinc-300">Excellent work team! Let's schedule a review.</div>
+                      <div className="text-sm text-zinc-300">Excellent work team! Let&apos;s schedule a review.</div>
                     </div>
                   </div>
                 </div>
@@ -219,7 +227,7 @@ function FeatureCard({
   description: string;
 }) {
   return (
-    <div className="surface rounded-2xl p-6 surface-hover transition-all duration-300 group">
+    <div className="surface rounded-2xl p-6 hover:bg-zinc-800/30 transition-all duration-300 group border border-transparent hover:border-copper-500/20">
       <div className="w-12 h-12 rounded-xl bg-copper-500/10 border border-copper-500/20 flex items-center justify-center text-copper-500 mb-5 group-hover:scale-110 transition-transform duration-300">
         {icon}
       </div>

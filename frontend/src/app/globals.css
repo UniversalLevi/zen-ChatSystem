@@ -159,7 +159,7 @@ body {
 }
 
 .input-field::placeholder {
-  color: #52525b;
+  color: #71717a;
 }
 
 .input-field:focus {
@@ -167,6 +167,22 @@ body {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(193, 154, 107, 0.5);
   box-shadow: 0 0 0 3px rgba(193, 154, 107, 0.1);
+}
+
+/* Input with icon - use this class when input has leading icon */
+.input-with-icon {
+  padding-left: 3rem; /* 48px to give icon more space */
+}
+
+.input-icon {
+  position: absolute;
+  left: 0.875rem; /* 14px from left edge */
+  top: 50%;
+  transform: translateY(-50%);
+  width: 1.25rem;
+  height: 1.25rem;
+  color: #71717a;
+  pointer-events: none;
 }
 
 /* ===== ANIMATIONS ===== */
@@ -178,7 +194,18 @@ body {
 @keyframes slideUp {
   from { 
     opacity: 0; 
-    transform: translateY(16px); 
+    transform: translateY(10px); 
+  }
+  to { 
+    opacity: 1; 
+    transform: translateY(0); 
+  }
+}
+
+@keyframes slideDown {
+  from { 
+    opacity: 0; 
+    transform: translateY(-10px); 
   }
   to { 
     opacity: 1; 
@@ -189,7 +216,7 @@ body {
 @keyframes slideInLeft {
   from { 
     opacity: 0; 
-    transform: translateX(-16px); 
+    transform: translateX(-10px); 
   }
   to { 
     opacity: 1; 
@@ -214,28 +241,32 @@ body {
 
 @keyframes float {
   0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-6px); }
+  50% { transform: translateY(-4px); }
 }
 
 .animate-fade-in {
-  animation: fadeIn 0.4s ease-out;
+  animation: fadeIn 0.08s ease-out;
 }
 
 .animate-slide-up {
-  animation: slideUp 0.5s ease-out;
+  animation: slideUp 0.1s ease-out;
+}
+
+.animate-slide-down {
+  animation: slideDown 0.1s ease-out;
 }
 
 .animate-slide-left {
-  animation: slideInLeft 0.4s ease-out;
+  animation: slideInLeft 0.08s ease-out;
 }
 
 .animate-float {
-  animation: float 3s ease-in-out infinite;
+  animation: float 2s ease-in-out infinite;
 }
 
 /* ===== MESSAGE BUBBLES ===== */
 .message-bubble {
-  animation: slideUp 0.25s ease-out;
+  animation: slideUp 0.1s ease-out;
 }
 
 .message-own {

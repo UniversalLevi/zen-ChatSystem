@@ -62,3 +62,6 @@ console.log('Next steps:');
 console.log('  1. Restart your backend server');
 console.log('  2. Restart your frontend server');
 console.log('  3. Access your app at: http://localhost:3000\n');
+
+
+

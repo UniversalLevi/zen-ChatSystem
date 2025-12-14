@@ -1,37 +1,159 @@
 'use client';
 
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState, useCallback } from 'react';
 import { useChatStore } from '@/stores/chatStore';
 import { useAuthStore } from '@/stores/authStore';
-import { MessageList } from './MessageList';
+import { MessageList, MessageListRef } from './MessageList';
 import { MessageInput } from './MessageInput';
 import { TypingIndicator } from './TypingIndicator';
-import { MessageSquare } from 'lucide-react';
+import { MessageSquare, VolumeX, Clock, Ban, ChevronDown } from 'lucide-react';
+import { clsx } from 'clsx';
+import { Message } from '@/types';
+import { useRouter } from 'next/navigation';
 
-export function ChatWindow() {
+interface ChatWindowProps {
+  onScrollToMessage?: (messageId: string) => void;
+}
+
+export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWindowProps = {}) {
+  const router = useRouter();
   const { currentRoom, messages, isLoading } = useChatStore();
   const { user } = useAuthStore();
   const scrollRef = useRef<HTMLDivElement>(null);
+  const messageListRef = useRef<MessageListRef>(null);
+  const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
+  const [showScrollButton, setShowScrollButton] = useState(false);
 
-  useEffect(() => {
+  // Handle scroll and show/hide scroll-to-bottom button
+  const handleScroll = useCallback(() => {
+    if (!scrollRef.current) return;
+    const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+    const isNearBottom = scrollHeight - scrollTop - clientHeight < 150;
+    setShowScrollButton(!isNearBottom);
+  }, []);
+
+  // Scroll to bottom
+  const scrollToBottom = useCallback(() => {
     if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
+  }, []);
+
+  // Auto-scroll to bottom when room changes (initial load)
+  const lastRoomId = useRef<string | null>(null);
+  useEffect(() => {
+    if (currentRoom?._id && currentRoom._id !== lastRoomId.current) {
+      lastRoomId.current = currentRoom._id;
+      // Wait for messages to load, then scroll to bottom
+      const timer = setTimeout(() => {
+        if (scrollRef.current) {
+          scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [currentRoom?._id, messages.length]);
+
+  // Auto-scroll on new messages (only if near bottom)
+  useEffect(() => {
+    if (scrollRef.current && messages.length > 0) {
+      const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
+      const isNearBottom = scrollHeight - scrollTop - clientHeight < 200;
+      // Only auto-scroll if user is near bottom
+      if (isNearBottom) {
+        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+      }
     }
   }, [messages]);
 
+  // Clear reply when room changes
+  useEffect(() => {
+    setReplyToMessage(null);
+  }, [currentRoom?._id]);
+
+  // Check if user is restricted
+  const isRestricted = user?.status !== 'active';
+
+  // Get restriction details
+  const getRestrictionDetails = () => {
+    if (!user || user.status === 'active') return null;
+    
+    const now = new Date();
+    let expiresAt: Date | null = null;
+    let remainingTime = '';
+    
+    if (user.statusExpiresAt) {
+      expiresAt = new Date(user.statusExpiresAt);
+      const diffMs = expiresAt.getTime() - now.getTime();
+      if (diffMs > 0) {
+        const hours = Math.floor(diffMs / (1000 * 60 * 60));
+        const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+        if (hours > 24) {
+          const days = Math.floor(hours / 24);
+          remainingTime = `${days} day${days > 1 ? 's' : ''} remaining`;
+        } else if (hours > 0) {
+          remainingTime = `${hours}h ${minutes}m remaining`;
+        } else {
+          remainingTime = `${minutes} minutes remaining`;
+        }
+      }
+    }
+    
+    return {
+      status: user.status,
+      reason: user.statusReason || 'No reason provided',
+      expiresAt,
+      remainingTime,
+      banType: user.banType,
+    };
+  };
+
+  // Calculate if appeal is available (timeout or softban > 1 day)
+  const canAppeal = (() => {
+    if (!user) return false;
+    if (user.status === 'banned' && user.banType === 'soft') return true;
+    if (user.status === 'timed_out' && user.statusExpiresAt) {
+      const expiresAt = new Date(user.statusExpiresAt);
+      const now = new Date();
+      const hoursRemaining = (expiresAt.getTime() - now.getTime()) / (1000 * 60 * 60);
+      return hoursRemaining > 24;
+    }
+    return false;
+  })();
+
+  const handleReply = useCallback((message: Message) => {
+    setReplyToMessage(message);
+  }, []);
+
+  const handleCancelReply = useCallback(() => {
+    setReplyToMessage(null);
+  }, []);
+
+  const handleScrollToMessage = useCallback((messageId: string) => {
+    messageListRef.current?.scrollToMessage(messageId);
+    parentScrollToMessage?.(messageId);
+  }, [parentScrollToMessage]);
+
+  const restrictionDetails = getRestrictionDetails();
+
   if (!currentRoom) {
     return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="empty-state animate-fade-in">
-          <div className="empty-state-icon">
-            <MessageSquare className="w-8 h-8 text-zinc-600" />
+      <div className="flex-1 flex flex-col min-h-0">
+        <div className="flex-1 flex items-center justify-center">
+          <div className="empty-state animate-fade-in">
+            <div className="empty-state-icon">
+              <MessageSquare className="w-8 h-8 text-zinc-600" />
+            </div>
+            <h3 className="text-xl font-semibold text-zinc-300 mb-2">
+              No conversation selected
+            </h3>
+            <p className="text-zinc-500 max-w-sm">
+              Choose a channel or conversation from the sidebar to start messaging
+            </p>
           </div>
-          <h3 className="text-xl font-semibold text-zinc-300 mb-2">
-            No conversation selected
-          </h3>
-          <p className="text-zinc-500 max-w-sm">
-            Choose a channel or conversation from the sidebar to start messaging
-          </p>
         </div>
       </div>
     );
@@ -39,8 +161,80 @@ export function ChatWindow() {
 
   return (
     <div className="flex-1 flex flex-col min-h-0 bg-gradient-to-b from-charcoal-950/50 to-charcoal-900/50">
+      {/* Restriction Banner */}
+      {isRestricted && restrictionDetails && (
+        <div className={clsx(
+          'px-4 py-3 flex items-center gap-3 border-b',
+          restrictionDetails.status === 'banned' 
+            ? 'bg-red-500/10 border-red-500/20'
+            : 'bg-amber-500/10 border-amber-500/20'
+        )}>
+          <div className={clsx(
+            'w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0',
+            restrictionDetails.status === 'banned' ? 'bg-red-500/20' : 'bg-amber-500/20'
+          )}>
+            {restrictionDetails.status === 'muted' && <VolumeX className="w-5 h-5 text-amber-400" />}
+            {restrictionDetails.status === 'timed_out' && <Clock className="w-5 h-5 text-amber-400" />}
+            {restrictionDetails.status === 'banned' && <Ban className="w-5 h-5 text-red-400" />}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className={clsx(
+                'font-semibold text-sm',
+                restrictionDetails.status === 'banned' ? 'text-red-400' : 'text-amber-400'
+              )}>
+                {restrictionDetails.status === 'muted' && 'You are muted'}
+                {restrictionDetails.status === 'timed_out' && 'You are timed out'}
+                {restrictionDetails.status === 'banned' && (restrictionDetails.banType === 'soft' ? 'Soft Ban' : 'Banned')}
+              </span>
+              {restrictionDetails.remainingTime && (
+                <span className={clsx(
+                  'text-xs px-2 py-0.5 rounded-full',
+                  restrictionDetails.status === 'banned' ? 'bg-red-500/20 text-red-300' : 'bg-amber-500/20 text-amber-300'
+                )}>
+                  {restrictionDetails.remainingTime}
+                </span>
+              )}
+            </div>
+            <p className={clsx(
+              'text-xs mt-0.5',
+              restrictionDetails.status === 'banned' ? 'text-red-400/70' : 'text-amber-400/70'
+            )}>
+              Reason: {restrictionDetails.reason}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 flex-shrink-0">
+            {canAppeal && (
+              <button
+                type="button"
+                onClick={() => router.push('/appeal')}
+                className={clsx(
+                  'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors',
+                  restrictionDetails.status === 'banned'
+                    ? 'bg-red-500/20 hover:bg-red-500/30 text-red-300'
+                    : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-300'
+                )}
+              >
+                Appeal
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => router.push('/profile')}
+              className="px-3 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-zinc-300 transition-colors"
+            >
+              View Profile
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Messages Area */}
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-6">
+      <div 
+        ref={scrollRef} 
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-4 sm:px-6 py-6 relative"
+      >
         {isLoading ? (
           <div className="flex items-center justify-center py-12">
             <div className="w-8 h-8 rounded-lg bg-copper-500/20 flex items-center justify-center">
@@ -60,17 +254,38 @@ export function ChatWindow() {
             </p>
           </div>
         ) : (
-          <MessageList messages={messages} currentUserId={user?._id || ''} />
+          <MessageList
+            ref={messageListRef}
+            messages={messages}
+            currentUserId={user?._id || ''}
+            onReply={handleReply}
+            onScrollToMessage={handleScrollToMessage}
+          />
         )}
         
         <TypingIndicator roomId={currentRoom._id} />
       </div>
+
+      {/* Scroll to Bottom Button */}
+      {showScrollButton && (
+        <button
+          type="button"
+          onClick={scrollToBottom}
+          className="absolute bottom-24 right-6 w-10 h-10 rounded-full bg-zinc-800/90 border border-zinc-700/50 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-700/90 transition-all shadow-lg animate-fade-in z-20"
+        >
+          <ChevronDown className="w-5 h-5" />
+        </button>
+      )}
 
       {/* Input Area */}
       <MessageInput
         roomId={currentRoom._id}
         isLocked={currentRoom.isLocked}
         lockReason={currentRoom.lockReason}
+        isRestricted={isRestricted}
+        restrictionType={restrictionDetails?.status}
+        replyToMessage={replyToMessage}
+        onCancelReply={handleCancelReply}
       />
     </div>
   );

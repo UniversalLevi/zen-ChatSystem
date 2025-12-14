@@ -77,3 +77,6 @@ console.log('\n💡 Tip: To switch back to localhost, run:');
 console.log('   node scripts/switch-to-localhost.js');
 console.log('   (And restart both servers again)\n');
 
+
+
+

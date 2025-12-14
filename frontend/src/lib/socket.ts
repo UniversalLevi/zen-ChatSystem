@@ -4,53 +4,39 @@ import { Message } from '@/types';
 
 /**
  * Get Socket URL dynamically based on environment
- * Works automatically for both localhost and Cloudflare Tunnel
+ * Supports: localhost, Cloudflare Tunnel, and production VPS deployment
  */
 function getSocketUrl(): string {
-  // Get env variable (set by update-cloudflared-env.js or .env.local)
-  const envUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
+  // Get env variables
+  const socketUrl = process.env.NEXT_PUBLIC_SOCKET_URL;
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
   
   // Server-side (SSR): use env or default
   if (typeof window === 'undefined') {
-    return envUrl || 'http://localhost:5000';
+    return socketUrl || apiUrl || 'http://localhost:5000';
   }
   
   // Client-side: detect environment dynamically
   const currentOrigin = window.location.origin;
-  const isCloudflare = currentOrigin.includes('trycloudflare.com');
   const isLocalhost = currentOrigin.includes('localhost') || currentOrigin.includes('127.0.0.1');
   
-  // Priority 1: If env variable is set and points to Cloudflare or custom URL, use it
-  // (This is set by update-cloudflared-env.js when using Cloudflare Tunnel)
-  if (envUrl && (envUrl.includes('trycloudflare.com') || envUrl.includes('https://'))) {
-    return envUrl;
+  // Priority 1: Explicit socket URL set
+  if (socketUrl && socketUrl !== 'http://localhost:5000' && !isLocalhost) {
+    return socketUrl;
   }
   
-  // Priority 2: Auto-detect localhost
+  // Priority 2: Localhost development
   if (isLocalhost) {
-    // On localhost, always use localhost backend (ignore env if it's set to Cloudflare)
     return 'http://localhost:5000';
   }
   
-  // Priority 3: On Cloudflare but env not configured properly
-  if (isCloudflare) {
-    if (!envUrl || envUrl === 'http://localhost:5000' || !envUrl.includes('trycloudflare.com')) {
-      console.error('❌ ERROR: Cloudflare Tunnel detected but NEXT_PUBLIC_SOCKET_URL not configured correctly!');
-      console.error(`Current origin: ${currentOrigin}`);
-      console.error(`Configured Socket URL: ${envUrl || 'NOT SET'}`);
-      console.error('\n📋 To fix this:');
-      console.error('  1. Get your backend Cloudflare Tunnel URL (from the port 5000 tunnel window)');
-      console.error('  2. Run: node scripts/update-cloudflared-env.js <frontend-url> <backend-url>');
-      console.error('  3. Stop and restart your frontend server (Next.js requires restart for env vars)');
-      console.error('\nExample:');
-      console.error('  node scripts/update-cloudflared-env.js https://abc-123.trycloudflare.com https://def-456.trycloudflare.com');
-      throw new Error('Socket URL not configured for Cloudflare Tunnel. Please see console for instructions.');
-    }
-    return envUrl;
+  // Priority 3: Use API URL for socket (common setup)
+  if (apiUrl && apiUrl !== 'http://localhost:5000') {
+    return apiUrl;
   }
   
-  // Fallback: use env or default
-  return envUrl || 'http://localhost:5000';
+  // Fallback: use current origin (for reverse proxy setups)
+  return currentOrigin;
 }
 
 // Get Socket URL dynamically

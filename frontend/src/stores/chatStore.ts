@@ -98,9 +98,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   addMessage: (message) => {
-    set((state) => ({
-      messages: [...state.messages, message],
-    }));
+    set((state) => {
+      // Prevent duplicate messages
+      const exists = state.messages.some((m) => m._id === message._id);
+      if (exists) {
+        return state;
+      }
+      return {
+        messages: [...state.messages, message],
+      };
+    });
   },
 
   updateMessage: (messageId, updates) => {

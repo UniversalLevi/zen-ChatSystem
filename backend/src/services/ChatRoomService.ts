@@ -1,5 +1,5 @@
 import { Types } from 'mongoose';
-import { ChatRoom, IChatRoom, User } from '../models';
+import { ChatRoom, IChatRoom, User, Message } from '../models';
 import { ChatType } from '../types';
 import { NotFoundError, ForbiddenError } from '../utils/errors';
 import { generateRoomKey } from '../utils/helpers';
@@ -56,6 +56,58 @@ export class ChatRoomService {
     }
 
     return room;
+  }
+
+  static async createRoom(
+    type: ChatType,
+    name: string,
+    description?: string,
+    creatorId?: string
+  ): Promise<IChatRoom> {
+    const roomKey = `${type}:${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
+
+    // For mentorship rooms, add the creator as a participant
+    const participants = creatorId && type === 'mentorship' 
+      ? [new Types.ObjectId(creatorId)] 
+      : [];
+
+    const room = await ChatRoom.create({
+      type,
+      roomKey,
+      name, // Store the display name
+      description,
+      isPublic: type === 'public',
+      participants,
+      isLocked: false,
+      isMonitored: false,
+      monitoringAdmins: [],
+      lastMessageAt: new Date(),
+    });
+
+    return room;
+  }
+
+  static async deleteRoom(roomId: string, adminId: string): Promise<void> {
+    const room = await this.getById(roomId);
+
+    // Don't allow deleting the main public room
+    if (room.roomKey === 'public:global') {
+      throw new ForbiddenError('Cannot delete the main public room', 'CANNOT_DELETE_PUBLIC');
+    }
+
+    // Delete all messages in the room
+    await Message.deleteMany({ chatRoomId: room._id });
+
+    // Delete the room
+    await ChatRoom.findByIdAndDelete(roomId);
+
+    // Audit log
+    await AuditService.log({
+      adminId,
+      action: 'room_deleted',
+      details: { roomId, roomType: room.type, roomKey: room.roomKey },
+      reason: 'Room deleted by admin',
+    });
   }
 
   static async getOrCreateUserDM(
@@ -185,10 +237,19 @@ export class ChatRoomService {
 
     await room.save();
 
+    // Audit log
+    await AuditService.log({
+      adminId,
+      action: 'room_unlocked',
+      details: { roomId },
+      reason: 'Room unlocked by admin',
+      chatRoomId: roomId,
+    });
+
     return room;
   }
 
-  static async startMonitoring(
+  static async enableMonitoring(
     roomId: string,
     adminId: string,
     silent: boolean = true
@@ -196,11 +257,12 @@ export class ChatRoomService {
     const room = await this.getById(roomId);
 
     room.isMonitored = true;
-    if (!room.monitoringAdmins.includes(new Types.ObjectId(adminId))) {
-      room.monitoringAdmins.push(new Types.ObjectId(adminId));
+    const adminObjectId = new Types.ObjectId(adminId);
+    if (!room.monitoringAdmins.some(id => id.toString() === adminId)) {
+      room.monitoringAdmins.push(adminObjectId);
     }
     room.monitoringMeta = {
-      enabledBy: new Types.ObjectId(adminId),
+      enabledBy: adminObjectId,
       startedAt: new Date(),
       silent,
     };
@@ -219,7 +281,7 @@ export class ChatRoomService {
     return room;
   }
 
-  static async stopMonitoring(roomId: string, adminId: string): Promise<IChatRoom> {
+  static async disableMonitoring(roomId: string, adminId: string): Promise<IChatRoom> {
     const room = await this.getById(roomId);
 
     room.monitoringAdmins = room.monitoringAdmins.filter(
@@ -269,5 +331,60 @@ export class ChatRoomService {
     // Check if user is a participant
     return room.participants.some((p) => p.toString() === userId);
   }
-}
 
+  static async addParticipant(
+    roomId: string,
+    userId: string,
+    adminId: string
+  ): Promise<IChatRoom> {
+    const room = await this.getById(roomId);
+    const userObjectId = new Types.ObjectId(userId);
+
+    // Check if user is already a participant
+    const alreadyParticipant = room.participants.some(
+      (p) => p.toString() === userId
+    );
+
+    if (!alreadyParticipant) {
+      room.participants.push(userObjectId);
+      await room.save();
+
+      // Audit log
+      await AuditService.log({
+        adminId,
+        action: 'participant_added',
+        targetUserId: userId,
+        details: { roomId, roomKey: room.roomKey },
+        reason: 'Added participant to chat room',
+        chatRoomId: roomId,
+      });
+    }
+
+    return room;
+  }
+
+  static async removeParticipant(
+    roomId: string,
+    userId: string,
+    adminId: string
+  ): Promise<IChatRoom> {
+    const room = await this.getById(roomId);
+
+    room.participants = room.participants.filter(
+      (p) => p.toString() !== userId
+    );
+    await room.save();
+
+    // Audit log
+    await AuditService.log({
+      adminId,
+      action: 'participant_removed',
+      targetUserId: userId,
+      details: { roomId, roomKey: room.roomKey },
+      reason: 'Removed participant from chat room',
+      chatRoomId: roomId,
+    });
+
+    return room;
+  }
+}

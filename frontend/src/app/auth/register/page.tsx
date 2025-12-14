@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuthStore } from '@/stores/authStore';
-import { MessageSquare, Mail, Lock, User, ArrowRight, AlertCircle, Check } from 'lucide-react';
+import { MessageSquare, Mail, Lock, User, ArrowRight, AlertCircle, Check, Loader2 } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -14,14 +14,17 @@ export default function RegisterPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [validationError, setValidationError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const passwordRequirements = [
     { met: password.length >= 8, text: 'At least 8 characters' },
     { met: password === confirmPassword && password.length > 0, text: 'Passwords match' },
   ];
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    
     setValidationError('');
 
     if (password !== confirmPassword) {
@@ -34,12 +37,19 @@ export default function RegisterPage() {
       return;
     }
 
+    setIsSubmitting(true);
     try {
       await register(email, password, displayName);
       router.push('/chat');
     } catch {
       // Error handled by store
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  const handleNavigation = (path: string) => {
+    router.push(path);
   };
 
   const displayError = validationError || error;
@@ -53,12 +63,16 @@ export default function RegisterPage() {
       {/* Left Panel - Branding */}
       <div className="hidden lg:flex lg:w-1/2 relative z-10 flex-col justify-between p-12">
         <div>
-          <div className="flex items-center gap-3 mb-20">
+          <button 
+            type="button"
+            onClick={() => handleNavigation('/')}
+            className="flex items-center gap-3 mb-20 hover:opacity-80 transition-opacity"
+          >
             <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-copper-500 to-copper-600 flex items-center justify-center shadow-glow-copper">
               <MessageSquare className="w-5 h-5 text-charcoal-950" />
             </div>
             <span className="text-xl font-semibold text-zinc-100">ZEN</span>
-          </div>
+          </button>
           
           <div className="max-w-md">
             <h1 className="text-4xl font-bold text-zinc-100 mb-6 leading-tight">
@@ -77,18 +91,22 @@ export default function RegisterPage() {
       </div>
 
       {/* Right Panel - Form */}
-      <div className="flex-1 flex items-center justify-center p-8 relative z-10">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-8 relative z-10">
         <div className="w-full max-w-md animate-slide-up">
           {/* Mobile logo */}
-          <div className="lg:hidden flex items-center gap-3 mb-12">
+          <button 
+            type="button"
+            onClick={() => handleNavigation('/')}
+            className="lg:hidden flex items-center gap-3 mb-8 sm:mb-12 hover:opacity-80 transition-opacity"
+          >
             <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-copper-500 to-copper-600 flex items-center justify-center shadow-glow-copper">
               <MessageSquare className="w-5 h-5 text-charcoal-950" />
             </div>
             <span className="text-xl font-semibold text-zinc-100">ZEN</span>
-          </div>
+          </button>
 
-          <div className="surface-elevated rounded-2xl p-8">
-            <div className="mb-8">
+          <div className="surface-elevated rounded-2xl p-6 sm:p-8">
+            <div className="mb-6 sm:mb-8">
               <h2 className="text-2xl font-bold text-zinc-100 mb-2">Create account</h2>
               <p className="text-zinc-500">Get started in under a minute</p>
             </div>
@@ -102,16 +120,19 @@ export default function RegisterPage() {
 
             <form onSubmit={handleSubmit} className="space-y-5">
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-2">
+                <label htmlFor="displayName" className="block text-sm font-medium text-zinc-400 mb-2">
                   Display name
                 </label>
                 <div className="relative">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-600" />
+                  <User className="input-icon" />
                   <input
+                    id="displayName"
+                    name="displayName"
                     type="text"
+                    autoComplete="name"
                     value={displayName}
                     onChange={(e) => setDisplayName(e.target.value)}
-                    className="input-field pl-12"
+                    className="input-field input-with-icon"
                     placeholder="John Doe"
                     required
                     minLength={2}
@@ -121,19 +142,22 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-2">
+                <label htmlFor="email" className="block text-sm font-medium text-zinc-400 mb-2">
                   Email address
                 </label>
                 <div className="relative">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-600" />
+                  <Mail className="input-icon" />
                   <input
+                    id="email"
+                    name="email"
                     type="email"
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       clearError();
                     }}
-                    className="input-field pl-12"
+                    className="input-field input-with-icon"
                     placeholder="you@example.com"
                     required
                   />
@@ -141,17 +165,20 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-2">
+                <label htmlFor="password" className="block text-sm font-medium text-zinc-400 mb-2">
                   Password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-600" />
+                  <Lock className="input-icon" />
                   <input
+                    id="password"
+                    name="password"
                     type="password"
+                    autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="input-field pl-12"
-                    placeholder="••••••••"
+                    className="input-field input-with-icon"
+                    placeholder="Create a password"
                     required
                     minLength={8}
                   />
@@ -159,17 +186,20 @@ export default function RegisterPage() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-zinc-400 mb-2">
+                <label htmlFor="confirmPassword" className="block text-sm font-medium text-zinc-400 mb-2">
                   Confirm password
                 </label>
                 <div className="relative">
-                  <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-zinc-600" />
+                  <Lock className="input-icon" />
                   <input
+                    id="confirmPassword"
+                    name="confirmPassword"
                     type="password"
+                    autoComplete="new-password"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="input-field pl-12"
-                    placeholder="••••••••"
+                    className="input-field input-with-icon"
+                    placeholder="Confirm your password"
                     required
                   />
                 </div>
@@ -179,7 +209,7 @@ export default function RegisterPage() {
               <div className="space-y-2">
                 {passwordRequirements.map((req, i) => (
                   <div key={i} className="flex items-center gap-2 text-sm">
-                    <div className={`w-4 h-4 rounded-full flex items-center justify-center ${
+                    <div className={`w-4 h-4 rounded-full flex items-center justify-center transition-colors ${
                       req.met ? 'bg-green-500/20 text-green-400' : 'bg-zinc-800 text-zinc-600'
                     }`}>
                       <Check className="w-3 h-3" />
@@ -193,11 +223,11 @@ export default function RegisterPage() {
 
               <button
                 type="submit"
-                disabled={isLoading}
-                className="btn btn-copper w-full py-3.5 flex items-center justify-center gap-2 mt-6"
+                disabled={isLoading || isSubmitting}
+                className="w-full py-3.5 rounded-xl font-medium transition-all duration-300 flex items-center justify-center gap-2 mt-6 bg-gradient-to-r from-copper-500 to-copper-600 text-charcoal-950 hover:from-copper-400 hover:to-copper-500 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-copper-500/20"
               >
-                {isLoading ? (
-                  <div className="w-5 h-5 border-2 border-charcoal-950/30 border-t-charcoal-950 rounded-full animate-spin" />
+                {isLoading || isSubmitting ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
                 ) : (
                   <>
                     Create account
@@ -207,11 +237,14 @@ export default function RegisterPage() {
               </button>
             </form>
 
-            <div className="divider my-8" />
+            <div className="divider my-6 sm:my-8" />
 
             <p className="text-center text-zinc-500">
               Already have an account?{' '}
-              <Link href="/auth/login" className="text-copper-500 hover:text-copper-400 font-medium transition-colors">
+              <Link 
+                href="/auth/login" 
+                className="text-copper-500 hover:text-copper-400 font-medium transition-colors"
+              >
                 Sign in
               </Link>
             </p>

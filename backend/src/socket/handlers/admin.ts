@@ -86,7 +86,7 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
   // Delete message (real-time notification)
   socket.on('admin:delete_message', async ({ messageId, reason }) => {
     try {
-      const message = await ChatService.deleteMessage(messageId, userId, reason);
+      const message = await ChatService.deleteMessage(messageId, userId, reason, 'ADMIN');
 
       // Notify room
       io.to(message.chatRoomId.toString()).emit('message_deleted', { messageId });

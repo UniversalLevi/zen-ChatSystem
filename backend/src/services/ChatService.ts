@@ -91,7 +91,11 @@ export class ChatService {
     const total = await Message.countDocuments(query);
     const messages = await Message.find(query)
       .populate('senderId', 'displayName role')
-      .populate('replyTo', 'content senderId')
+      .populate({
+        path: 'replyTo',
+        select: 'content senderId',
+        populate: { path: 'senderId', select: 'displayName' }
+      })
       .skip((page - 1) * limit)
       .limit(limit)
       .sort({ createdAt: -1 });
@@ -133,28 +137,42 @@ export class ChatService {
 
   static async deleteMessage(
     messageId: string,
-    adminId: string,
-    reason: string
+    userId: string,
+    reason: string,
+    userRole: string = 'USER'
   ): Promise<IMessage> {
     const message = await Message.findById(messageId);
     if (!message) {
       throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
     }
 
+    // Check permission: users can only delete their own messages, admins can delete any
+    const isOwner = message.senderId?.toString() === userId;
+    if (!isOwner && userRole !== 'ADMIN') {
+      throw new ForbiddenError('You can only delete your own messages', 'FORBIDDEN');
+    }
+
+    // Cannot delete system messages
+    if (message.messageType === 'system') {
+      throw new ForbiddenError('Cannot delete system messages', 'FORBIDDEN');
+    }
+
     message.deletedAt = new Date();
-    message.deletedBy = new Types.ObjectId(adminId);
+    message.deletedBy = new Types.ObjectId(userId);
     message.visibility.userVisible = false;
     await message.save();
 
-    // Audit log
-    await AuditService.log({
-      adminId,
-      action: 'message_deleted',
-      details: { messageId, originalContent: message.content },
-      reason,
-      chatRoomId: message.chatRoomId.toString(),
-      messageId,
-    });
+    // Audit log - only log for admin deletions of others' messages
+    if (userRole === 'ADMIN' && !isOwner) {
+      await AuditService.log({
+        adminId: userId,
+        action: 'message_deleted',
+        details: { messageId, originalContent: message.content },
+        reason,
+        chatRoomId: message.chatRoomId.toString(),
+        messageId,
+      });
+    }
 
     return message;
   }

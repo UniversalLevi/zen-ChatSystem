@@ -12,6 +12,9 @@ import { apiRateLimiter } from './middleware/rateLimit';
 const app = express();
 const httpServer = createServer(app);
 
+// Trust proxy for rate limiting to work behind reverse proxies (Cloudflare, nginx, etc.)
+app.set('trust proxy', 1);
+
 // Middleware
 // CORS configuration: supports both function (for dynamic origins) and array (for static origins)
 app.use(cors({
