@@ -167,5 +167,94 @@ export class UserService {
   static isAdmin(user: IUser): boolean {
     return user.role === 'ADMIN';
   }
+
+  static async updateProfile(
+    userId: string,
+    updates: {
+      displayName?: string;
+      username?: string;
+      bio?: string;
+      phone?: string;
+    }
+  ): Promise<IUser> {
+    const user = await this.getById(userId);
+
+    // Check username uniqueness if provided
+    if (updates.username) {
+      const existingUser = await User.findOne({
+        username: updates.username.toLowerCase(),
+        _id: { $ne: user._id },
+      });
+      if (existingUser) {
+        throw new BadRequestError('Username already taken', 'USERNAME_EXISTS');
+      }
+      // Validate username format
+      if (!/^[a-z0-9_]+$/.test(updates.username.toLowerCase())) {
+        throw new BadRequestError(
+          'Username can only contain lowercase letters, numbers, and underscores',
+          'INVALID_USERNAME'
+        );
+      }
+      if (updates.username.length < 3 || updates.username.length > 30) {
+        throw new BadRequestError(
+          'Username must be between 3 and 30 characters',
+          'INVALID_USERNAME_LENGTH'
+        );
+      }
+      user.username = updates.username.toLowerCase();
+    }
+
+    if (updates.displayName !== undefined) {
+      if (updates.displayName.length < 2 || updates.displayName.length > 50) {
+        throw new BadRequestError(
+          'Display name must be between 2 and 50 characters',
+          'INVALID_DISPLAY_NAME'
+        );
+      }
+      user.displayName = updates.displayName;
+    }
+
+    if (updates.bio !== undefined) {
+      if (updates.bio.length > 2000) {
+        throw new BadRequestError('Bio must be 300 words or less (~2000 characters)', 'BIO_TOO_LONG');
+      }
+      user.bio = updates.bio;
+    }
+
+    if (updates.phone !== undefined) {
+      user.phone = updates.phone;
+    }
+
+    await user.save();
+    return user;
+  }
+
+  static async updateProfilePicture(userId: string, profilePictureUrl: string): Promise<IUser> {
+    const user = await this.getById(userId);
+    user.profilePicture = profilePictureUrl;
+    await user.save();
+    return user;
+  }
+
+  static async getPublicProfile(userId: string): Promise<{
+    _id: Types.ObjectId;
+    username?: string;
+    displayName: string;
+    profilePicture?: string;
+    bio?: string;
+  }> {
+    const user = await this.getById(userId);
+    return {
+      _id: user._id,
+      username: user.username,
+      displayName: user.displayName,
+      profilePicture: user.profilePicture,
+      bio: user.bio,
+    };
+  }
+
+  static async findByUsername(username: string): Promise<IUser | null> {
+    return User.findOne({ username: username.toLowerCase() });
+  }
 }
 

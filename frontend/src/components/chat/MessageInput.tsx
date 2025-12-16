@@ -4,9 +4,12 @@ import { useState, useRef, useEffect } from 'react';
 import { useChatStore } from '@/stores/chatStore';
 import { useAuthStore } from '@/stores/authStore';
 import { socketClient } from '@/lib/socket';
-import { Send, Lock, VolumeX, Clock, Ban, X, Reply } from 'lucide-react';
+import { Send, Lock, VolumeX, Clock, Ban, X, Reply, Paperclip, Mic, Loader2, Image, Video, FileAudio } from 'lucide-react';
 import { clsx } from 'clsx';
-import { Message } from '@/types';
+import { Message, Attachment } from '@/types';
+import { api } from '@/lib/api';
+import { toast } from '@/stores/toastStore';
+import { getAttachmentUrl } from '@/lib/utils';
 
 interface MessageInputProps {
   roomId: string;
@@ -23,7 +26,13 @@ export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propR
   const { user } = useAuthStore();
   const [content, setContent] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
   const typingTimeoutRef = useRef<NodeJS.Timeout>();
 
   useEffect(() => {
@@ -32,6 +41,17 @@ export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propR
       textareaRef.current.style.height = `${Math.min(textareaRef.current.scrollHeight, 150)}px`;
     }
   }, [content]);
+
+  // Auto-focus input when room changes or component mounts
+  useEffect(() => {
+    if (textareaRef.current && !isLocked && !propRestricted) {
+      // Small delay to ensure the component is fully rendered
+      const timer = setTimeout(() => {
+        textareaRef.current?.focus();
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [roomId, isLocked, propRestricted]);
 
   // Focus input when reply is set
   useEffect(() => {
@@ -56,20 +76,177 @@ export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propR
     }, 2000);
   };
 
-  const handleSubmit = (e?: React.FormEvent) => {
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+
+    setUploading(true);
+    try {
+      const newAttachments: Attachment[] = [];
+      
+      for (const file of Array.from(files)) {
+        // Check file type - only allow images and videos
+        if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+          toast.error('Invalid file type', `${file.name} is not an image or video`);
+          continue;
+        }
+        
+        // Check file size - 100MB limit
+        if (file.size > 100 * 1024 * 1024) {
+          toast.error('File too large', `${file.name} exceeds 100MB limit`);
+          continue;
+        }
+
+        const response = await api.uploadFile(file);
+        if (response.data) {
+          newAttachments.push({
+            uploadId: response.data._id,
+            type: response.data.type,
+            url: response.data.url,
+            filename: response.data.filename,
+            size: response.data.size,
+          });
+        }
+      }
+
+      setAttachments((prev) => [...prev, ...newAttachments]);
+    } catch (error) {
+      toast.error('Upload failed', error instanceof Error ? error.message : 'Could not upload file');
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+    }
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const startVoiceRecording = async () => {
+    try {
+      // Stop any existing recording first
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream, {
+        mimeType: MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : 'audio/mp4'
+      });
+      
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onerror = (event) => {
+        console.error('MediaRecorder error:', event);
+        toast.error('Recording error', 'An error occurred while recording');
+        setIsRecording(false);
+        stream.getTracks().forEach((track) => track.stop());
+      };
+
+      mediaRecorder.onstop = async () => {
+        try {
+          if (audioChunksRef.current.length === 0) {
+            stream.getTracks().forEach((track) => track.stop());
+            return;
+          }
+
+          const audioBlob = new Blob(audioChunksRef.current, { 
+            type: mediaRecorder.mimeType || 'audio/webm' 
+          });
+          
+          // Only upload if blob has content
+          if (audioBlob.size > 0) {
+            const audioFile = new File([audioBlob], `voice-note-${Date.now()}.webm`, { 
+              type: audioBlob.type 
+            });
+            
+            setUploading(true);
+            try {
+              const response = await api.uploadFile(audioFile);
+              if (response.data) {
+                setAttachments((prev) => [...prev, {
+                  uploadId: response.data._id,
+                  type: 'voice' as const,
+                  url: response.data.url,
+                  filename: 'Voice Note',
+                  size: response.data.size,
+                }]);
+                toast.success('Voice note recorded', 'Voice note added successfully');
+              }
+            } catch (error) {
+              toast.error('Upload failed', 'Could not upload voice note');
+            } finally {
+              setUploading(false);
+            }
+          }
+        } finally {
+          // Always stop the stream tracks
+          stream.getTracks().forEach((track) => track.stop());
+          setIsRecording(false);
+        }
+      };
+
+      mediaRecorder.start(1000); // Collect data every second
+      setIsRecording(true);
+    } catch (error) {
+      console.error('Recording failed:', error);
+      toast.error('Recording failed', 'Could not access microphone. Please check permissions.');
+      setIsRecording(false);
+    }
+  };
+
+  const stopVoiceRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      if (mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.stop();
+      }
+    }
+  };
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+      // Clean up any active streams
+      if (mediaRecorderRef.current) {
+        const stream = (mediaRecorderRef.current as any).stream;
+        if (stream) {
+          stream.getTracks().forEach((track: MediaStreamTrack) => track.stop());
+        }
+      }
+    };
+  }, []);
+
+  const handleSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     
     const trimmedContent = content.trim();
-    if (!trimmedContent || isLocked || isRestricted) return;
+    if ((!trimmedContent && attachments.length === 0) || isLocked || isRestricted) return;
 
-    // Send message with reply reference if exists
+    // Send message with attachments
     if (replyToMessage) {
-      socketClient.sendMessage(roomId, trimmedContent, replyToMessage._id);
+      socketClient.sendMessage(roomId, trimmedContent, replyToMessage._id, attachments);
     } else {
-      sendMessage(trimmedContent);
+      // Update sendMessage to support attachments
+      const { currentRoom } = useChatStore.getState();
+      if (currentRoom) {
+        socketClient.sendMessage(currentRoom._id, trimmedContent, undefined, attachments);
+      }
     }
     
     setContent('');
+    setAttachments([]);
     setIsTyping(false);
     onCancelReply?.();
     
@@ -183,7 +360,116 @@ export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propR
         </div>
       )}
 
+      {/* Attachment Preview */}
+      {attachments.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {attachments.map((attachment, index) => (
+            <div key={index} className="relative group">
+              {attachment.type === 'image' ? (
+                <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-zinc-700">
+                  <img src={getAttachmentUrl(attachment.url)} alt={attachment.filename} className="w-full h-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => removeAttachment(index)}
+                    className="absolute top-1 right-1 p-1 bg-red-500/80 hover:bg-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="w-3 h-3 text-white" />
+                  </button>
+                </div>
+              ) : attachment.type === 'video' ? (
+                <div className="relative w-20 h-20 rounded-lg overflow-hidden border border-zinc-700 bg-zinc-800 flex items-center justify-center">
+                  <Video className="w-8 h-8 text-zinc-400" />
+                  <button
+                    type="button"
+                    onClick={() => removeAttachment(index)}
+                    className="absolute top-1 right-1 p-1 bg-red-500/80 hover:bg-red-500 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="w-3 h-3 text-white" />
+                  </button>
+                </div>
+              ) : (
+                <div className="relative px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-800 flex items-center gap-2">
+                  <FileAudio className="w-4 h-4 text-zinc-400" />
+                  <span className="text-xs text-zinc-300">{attachment.filename}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeAttachment(index)}
+                    className="p-0.5 hover:bg-red-500/20 rounded opacity-0 group-hover:opacity-100 transition-opacity"
+                  >
+                    <X className="w-3 h-3 text-zinc-400" />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="flex items-end gap-3">
+        {/* Attachment buttons */}
+        <div className="flex gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept="image/*,video/*"
+            onChange={handleFileSelect}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading || isRecording}
+            className="p-3 rounded-xl surface text-zinc-400 hover:text-zinc-300 transition-colors disabled:opacity-50"
+            title="Attach file"
+          >
+            {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Paperclip className="w-5 h-5" />}
+          </button>
+          <button
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              if (!isRecording) {
+                startVoiceRecording();
+              }
+            }}
+            onMouseUp={(e) => {
+              e.preventDefault();
+              if (isRecording) {
+                stopVoiceRecording();
+              }
+            }}
+            onMouseLeave={(e) => {
+              // Stop recording if mouse leaves button while recording
+              if (isRecording) {
+                stopVoiceRecording();
+              }
+            }}
+            onTouchStart={(e) => {
+              e.preventDefault();
+              if (!isRecording) {
+                startVoiceRecording();
+              }
+            }}
+            onTouchEnd={(e) => {
+              e.preventDefault();
+              if (isRecording) {
+                stopVoiceRecording();
+              }
+            }}
+            disabled={uploading}
+            className={clsx(
+              'p-3 rounded-xl transition-colors select-none',
+              isRecording
+                ? 'bg-red-500/20 text-red-400 animate-pulse'
+                : 'surface text-zinc-400 hover:text-zinc-300'
+            )}
+            title={isRecording ? "Recording... Release to stop" : "Hold to record voice note"}
+          >
+            <Mic className="w-5 h-5" />
+          </button>
+        </div>
+
         {/* Input */}
         <div className="flex-1 relative">
           <textarea
@@ -209,15 +495,15 @@ export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propR
         {/* Send button */}
         <button
           type="submit"
-          disabled={!content.trim()}
+          disabled={(!content.trim() && attachments.length === 0) || uploading}
           className={clsx(
             'p-3 sm:p-3.5 rounded-xl transition-all',
-            content.trim()
+            (content.trim() || attachments.length > 0) && !uploading
               ? 'bg-gradient-to-r from-copper-500 to-copper-600 text-charcoal-950 shadow-lg shadow-copper-500/20'
               : 'surface text-zinc-600 cursor-not-allowed'
           )}
         >
-          <Send className="w-5 h-5" />
+          {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Send className="w-5 h-5" />}
         </button>
       </form>
     </div>

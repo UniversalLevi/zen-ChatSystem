@@ -1,0 +1,235 @@
+import { Request, Response, NextFunction } from 'express';
+import { DMService } from '../services/DMService';
+import { UserService } from '../services/UserService';
+import { AuthenticatedRequest } from '../types';
+
+export const getConversations = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const userId = req.user!.userId;
+    const conversations = await DMService.getConversations(userId);
+    const unreadCounts = await DMService.getUnreadCountsByConversation(userId);
+
+    const conversationsWithUnread = conversations.map((conv) => {
+      const convObj = conv.toObject();
+      return {
+        ...convObj,
+        unreadCount: unreadCounts.get(conv._id.toString()) || 0,
+      };
+    });
+
+    res.json({
+      success: true,
+      data: conversationsWithUnread,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const createConversation = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const userId = req.user!.userId;
+    const { username } = req.body;
+
+    if (!username) {
+      res.status(400).json({
+        success: false,
+        error: 'Username is required',
+      });
+      return;
+    }
+
+    // Find user by username
+    const targetUser = await UserService.findByUsername(username);
+    if (!targetUser) {
+      res.status(404).json({
+        success: false,
+        error: 'User not found',
+      });
+      return;
+    }
+
+    if (targetUser._id.toString() === userId) {
+      res.status(400).json({
+        success: false,
+        error: 'Cannot create conversation with yourself',
+      });
+      return;
+    }
+
+    const conversation = await DMService.getOrCreateConversation(userId, targetUser._id.toString());
+
+    const populated = await conversation.populate('participants', 'displayName username profilePicture');
+
+    res.status(201).json({
+      success: true,
+      data: populated,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getMessages = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.userId;
+    const page = parseInt(req.query.page as string) || 1;
+    const limit = parseInt(req.query.limit as string) || 50;
+
+    const { messages, total } = await DMService.getMessages(id, userId, page, limit);
+
+    res.json({
+      success: true,
+      data: messages,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const sendMessage = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.userId;
+    const { content, attachments } = req.body;
+
+    const message = await DMService.sendMessage(id, userId, content || '', attachments);
+
+    const populated = await message.populate('senderId', 'displayName username profilePicture role');
+
+    res.status(201).json({
+      success: true,
+      data: populated,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const markAsRead = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.userId;
+
+    await DMService.markAsRead(id, userId);
+
+    res.json({
+      success: true,
+      message: 'Messages marked as read',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const editMessage = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.userId;
+    const { content } = req.body;
+
+    if (!content || !content.trim()) {
+      res.status(400).json({
+        success: false,
+        error: 'Content is required',
+      });
+      return;
+    }
+
+    const message = await DMService.editMessage(id, userId, content);
+
+    res.json({
+      success: true,
+      data: message,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteMessage = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.userId;
+
+    await DMService.deleteMessage(id, userId);
+
+    res.json({
+      success: true,
+      message: 'Message deleted',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// Admin methods
+export const getAllConversations = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const conversations = await DMService.getAllConversations();
+    res.json({
+      success: true,
+      data: conversations,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getConversationMessagesForAdmin = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { conversationId } = req.params;
+    const messages = await DMService.getConversationMessagesForAdmin(conversationId);
+
+    res.json({
+      success: true,
+      data: messages,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+

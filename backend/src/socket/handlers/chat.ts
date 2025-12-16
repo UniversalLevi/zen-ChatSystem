@@ -1,6 +1,7 @@
 import { Server } from 'socket.io';
 import { AuthenticatedSocket } from '../../middleware/socketAuth';
 import { ChatService, ChatRoomService, MentorshipService, UserService } from '../../services';
+import { EmailService } from '../../services/EmailService';
 import { canSendMessage, canJoinRoom, canEditMessage } from '../../guards/messageGuards';
 import { emitToRoom } from '../index';
 
@@ -51,34 +52,127 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
   });
 
   // Send message
-  socket.on('send_message', async ({ roomId, content, replyTo }) => {
+  socket.on('send_message', async ({ roomId, content, replyTo, attachments }) => {
     try {
-      // Validate through guard
-      const validation = await canSendMessage(userId, roomId, content, role);
+      // Validate through guard (allow empty content if attachments exist)
+      const hasContent = content && content.trim().length > 0;
+      const hasAttachments = attachments && attachments.length > 0;
+      const validation = await canSendMessage(userId, roomId, hasContent ? content : (hasAttachments ? ' ' : ''), role);
       
       if (!validation.valid) {
         socket.emit('error', { code: validation.code, message: validation.error });
         return;
       }
 
+      const room = await ChatRoomService.getById(roomId);
+      
+      // Check if this will be the first message in the room (before creating it)
+      const { Message } = await import('../../models');
+      const messageCountBefore = await Message.countDocuments({ 
+        chatRoomId: room._id,
+        messageType: 'user',
+        deletedAt: null
+      });
+      const isFirstMessage = messageCountBefore === 0;
+      
       // Send message through service
       const message = await ChatService.sendMessage(userId, roomId, {
-        content,
+        content: content || '',
         replyTo,
+        attachments,
       });
 
       // Populate sender info and reply
       const populatedMessage = await message.populate([
-        { path: 'senderId', select: 'displayName role' },
-        { path: 'replyTo', select: 'content senderId', populate: { path: 'senderId', select: 'displayName' } }
+        { path: 'senderId', select: 'displayName role profilePicture username' },
+        { path: 'replyTo', select: 'content senderId', populate: { path: 'senderId', select: 'displayName profilePicture' } }
       ]);
 
       // Emit to room
       io.to(roomId).emit('new_message', populatedMessage);
-
-      // If mentorship room, increment message count
-      const room = await ChatRoomService.getById(roomId);
-      if (room.type === 'mentorship' && room.mentorshipSessionId) {
+      
+      // Send email notification only for the first message
+      if (isFirstMessage) {
+        const sender = await UserService.getById(userId);
+        
+        // Handle mentorship rooms
+        if (room.type === 'mentorship' && room.mentorshipSessionId) {
+          await MentorshipService.incrementMessageCount(room.mentorshipSessionId.toString());
+          
+          const session = await MentorshipService.getById(room.mentorshipSessionId.toString());
+          const otherParticipantId = session.adminId.toString() === userId 
+            ? session.userId.toString() 
+            : session.adminId.toString();
+          
+          const otherParticipant = await UserService.getById(otherParticipantId);
+          
+          if (otherParticipant.email) {
+            try {
+              await EmailService.sendMentorSessionNotification(
+                otherParticipant.email,
+                {
+                  displayName: sender.displayName,
+                  username: sender.username,
+                  role: sender.role,
+                },
+                {
+                  sessionId: session._id.toString(),
+                  messagePreview: content?.substring(0, 100) || 'Sent an attachment',
+                }
+              );
+            } catch (error) {
+              console.error('Failed to send mentorship email notification:', error);
+            }
+          }
+        }
+        
+        // Handle DM rooms (user_dm and admin_dm)
+        if (room.type === 'user_dm' || room.type === 'admin_dm') {
+          // Find the other participant
+          const otherParticipantId = room.participants.find(
+            (p) => p.toString() !== userId
+          );
+          
+          if (otherParticipantId) {
+            const otherParticipant = await UserService.getById(otherParticipantId.toString());
+            
+            if (otherParticipant.email) {
+              try {
+                const roomType = room.type === 'admin_dm' ? 'Admin Direct Message' : 'Direct Message';
+                
+                if (sender.role === 'ADMIN') {
+                  // Admin-to-user DM notification
+                  await EmailService.sendAdminDMNotification(
+                    otherParticipant.email,
+                    {
+                      displayName: sender.displayName,
+                      username: sender.username,
+                      role: sender.role,
+                    },
+                    content?.substring(0, 100) || 'Sent an attachment',
+                    roomType
+                  );
+                } else {
+                  // User-to-user DM notification
+                  await EmailService.sendUserDMNotification(
+                    otherParticipant.email,
+                    {
+                      displayName: sender.displayName,
+                      username: sender.username,
+                      role: sender.role,
+                    },
+                    content?.substring(0, 100) || 'Sent an attachment',
+                    roomType
+                  );
+                }
+              } catch (error) {
+                console.error('Failed to send DM email notification:', error);
+              }
+            }
+          }
+        }
+      } else if (room.type === 'mentorship' && room.mentorshipSessionId) {
+        // Still increment message count even if not first message
         await MentorshipService.incrementMessageCount(room.mentorshipSessionId.toString());
       }
 

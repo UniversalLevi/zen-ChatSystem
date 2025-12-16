@@ -66,7 +66,7 @@ export class SearchService {
 
     const total = await Message.countDocuments(baseFilter);
     const messages = await Message.find(baseFilter)
-      .populate('senderId', 'displayName role')
+      .populate('senderId', 'displayName role profilePicture')
       .populate('chatRoomId', 'type roomKey')
       .skip((page - 1) * limit)
       .limit(limit)

@@ -8,9 +8,17 @@ export const register = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { email, password, displayName } = req.body;
+    const { email, password, displayName, phone } = req.body;
 
-    const { user, tokens } = await AuthService.register(email, password, displayName);
+    if (!email || !password || !displayName || !phone) {
+      res.status(400).json({
+        success: false,
+        error: 'Email, password, display name, and phone number are required',
+      });
+      return;
+    }
+
+    const { user, tokens } = await AuthService.register(email, password, displayName, phone);
 
     res.status(201).json({
       success: true,
@@ -18,7 +26,11 @@ export const register = async (
         user: {
           _id: user._id,
           email: user.email,
+          phone: user.phone,
+          username: user.username,
           displayName: user.displayName,
+          profilePicture: user.profilePicture,
+          bio: user.bio,
           role: user.role,
           status: user.status,
           permissions: user.permissions,
@@ -39,6 +51,14 @@ export const login = async (
   try {
     const { email, password } = req.body;
 
+    if (!email || !password) {
+      res.status(400).json({
+        success: false,
+        error: 'Email and password are required',
+      });
+      return;
+    }
+
     const { user, tokens } = await AuthService.login(email, password);
 
     res.json({
@@ -47,7 +67,11 @@ export const login = async (
         user: {
           _id: user._id,
           email: user.email,
+          phone: user.phone,
+          username: user.username,
           displayName: user.displayName,
+          profilePicture: user.profilePicture,
+          bio: user.bio,
           role: user.role,
           status: user.status,
           permissions: user.permissions,
@@ -122,7 +146,10 @@ export const getMe = async (
         _id: user._id,
         email: user.email,
         phone: user.phone,
+        username: user.username,
         displayName: user.displayName,
+        profilePicture: user.profilePicture,
+        bio: user.bio,
         role: user.role,
         status: user.status,
         permissions: user.permissions,

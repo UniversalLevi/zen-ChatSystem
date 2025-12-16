@@ -4,6 +4,7 @@ import { config } from '../config';
 import { socketAuthMiddleware, AuthenticatedSocket } from '../middleware/socketAuth';
 import { setupChatHandlers } from './handlers/chat';
 import { setupAdminHandlers } from './handlers/admin';
+import { setupDMHandlers } from './handlers/dm';
 import { ChatRoomService } from '../services';
 
 let io: Server;
@@ -37,6 +38,15 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     // Join user's personal notification room
     socket.join(`user:${userId}`);
 
+    // Emit initial unread count for DMs
+    try {
+      const { DMService } = await import('../services/DMService');
+      const unreadCount = await DMService.getUnreadCount(userId);
+      socket.emit('notification:unread_count', { count: unreadCount });
+    } catch (error) {
+      console.error('Error getting unread count:', error);
+    }
+
     // If admin, join admin room
     if (role === 'ADMIN') {
       try {
@@ -51,6 +61,7 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     // Setup event handlers
     setupChatHandlers(io, authSocket);
     setupAdminHandlers(io, authSocket);
+    setupDMHandlers(io, authSocket);
 
     // Handle disconnection
     socket.on('disconnect', () => {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useChatStore } from '@/stores/chatStore';
+import { useAuthStore } from '@/stores/authStore';
 
 interface TypingIndicatorProps {
   roomId: string;
@@ -8,10 +9,13 @@ interface TypingIndicatorProps {
 
 export function TypingIndicator({ roomId }: TypingIndicatorProps) {
   const { typingUsers } = useChatStore();
+  const { user } = useAuthStore();
+  const currentUserId = user?._id;
 
   const usersTyping = Array.from(typingUsers.entries())
     .filter(([key]) => key.startsWith(`${roomId}:`))
-    .map(([, value]) => value);
+    .map(([, value]) => value)
+    .filter((typingUser) => typingUser.userId !== currentUserId); // Filter out current user
 
   if (usersTyping.length === 0) {
     return null;

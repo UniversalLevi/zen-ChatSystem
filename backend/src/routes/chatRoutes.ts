@@ -5,6 +5,7 @@ import {
   createOrGetDM,
   createRoom,
   deleteRoom,
+  deleteRoomForUser,
   deleteMessage,
   lockRoom,
   unlockRoom,
@@ -25,6 +26,8 @@ router.get('/rooms', getRooms);
 router.get('/rooms/public', getPublicRoom);
 router.get('/rooms/:roomId/messages', getRoomMessages);
 router.post('/rooms/dm', createOrGetDM);
+// Users can delete their own DMs (not public or mentorship)
+router.delete('/rooms/:roomId/user', deleteRoomForUser);
 // Users can delete their own messages (controller checks ownership)
 router.delete('/messages/:id', deleteMessage);
 

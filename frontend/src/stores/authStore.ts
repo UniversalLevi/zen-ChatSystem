@@ -10,7 +10,7 @@ interface AuthState {
   error: string | null;
   accessToken: string | null;
   login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string, displayName: string) => Promise<void>;
+  register: (email: string, password: string, displayName: string, phone: string) => Promise<void>;
   logout: () => Promise<void>;
   checkAuth: () => Promise<void>;
   clearError: () => void;
@@ -45,10 +45,10 @@ export const useAuthStore = create<AuthState>((set) => ({
     }
   },
 
-  register: async (email: string, password: string, displayName: string) => {
+  register: async (email: string, password: string, displayName: string, phone: string) => {
     try {
       set({ isLoading: true, error: null });
-      const response = await api.register(email, password, displayName);
+      const response = await api.register(email, password, displayName, phone);
       
       if (response.data) {
         set({

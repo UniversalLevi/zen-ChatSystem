@@ -133,10 +133,10 @@ class ApiClient {
   }
 
   // Auth
-  async register(email: string, password: string, displayName: string) {
+  async register(email: string, password: string, displayName: string, phone: string) {
     const response = await this.request<ApiResponse<{ user: User; tokens: AuthTokens }>>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ email, password, displayName }),
+      body: JSON.stringify({ email, password, displayName, phone }),
     });
     if (response.data) {
       this.setTokens(response.data.tokens);
@@ -235,6 +235,100 @@ class ApiClient {
     });
   }
 
+  // Profile (User)
+  async updateProfile(data: { displayName?: string; username?: string; bio?: string; phone?: string }) {
+    return this.request<ApiResponse<User>>('/users/profile', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateProfilePicture(profilePicture: string) {
+    return this.request<ApiResponse<{ profilePicture: string }>>('/users/profile-picture', {
+      method: 'POST',
+      body: JSON.stringify({ profilePicture }),
+    });
+  }
+
+  async getPublicProfile(userId: string) {
+    return this.request<ApiResponse<{ _id: string; username?: string; displayName: string; profilePicture?: string; bio?: string }>>(`/users/${userId}/profile`);
+  }
+
+  // Uploads
+  async uploadFile(file: File) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const apiUrl = getApiUrlDynamic();
+    const url = `${apiUrl}/api/uploads`;
+    
+    const headers: Record<string, string> = {};
+    if (this.accessToken) {
+      headers['Authorization'] = `Bearer ${this.accessToken}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || 'Upload failed');
+    }
+
+    return data;
+  }
+
+  async deleteUpload(uploadId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/uploads/${uploadId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Direct Messages
+  async getDMConversations() {
+    return this.request<ApiResponse<any[]>>('/dm/conversations');
+  }
+
+  async createDMConversation(username: string) {
+    return this.request<ApiResponse<any>>('/dm/conversations', {
+      method: 'POST',
+      body: JSON.stringify({ username }),
+    });
+  }
+
+  async getDMMessages(conversationId: string, page = 1, limit = 50) {
+    return this.request<PaginatedResponse<any>>(`/dm/conversations/${conversationId}/messages?page=${page}&limit=${limit}`);
+  }
+
+  async sendDMMessage(conversationId: string, content: string, attachments?: any[]) {
+    return this.request<ApiResponse<any>>(`/dm/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ content, attachments }),
+    });
+  }
+
+  async markDMAsRead(conversationId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/dm/conversations/${conversationId}/read`, {
+      method: 'POST',
+    });
+  }
+
+  async editDMMessage(messageId: string, content: string) {
+    return this.request<ApiResponse<any>>(`/dm/messages/${messageId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  async deleteDMMessage(messageId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/dm/messages/${messageId}`, {
+      method: 'DELETE',
+    });
+  }
+
   // Chat Rooms (Admin)
   async getChatRooms() {
     return this.request<ApiResponse<ChatRoom[]>>('/chat/rooms');
@@ -306,6 +400,12 @@ class ApiClient {
 
   async deleteRoom(roomId: string) {
     return this.request<ApiResponse<{ success: boolean }>>(`/chat/rooms/${roomId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async deleteRoomForUser(roomId: string) {
+    return this.request<ApiResponse<{ success: boolean }>>(`/chat/rooms/${roomId}/user`, {
       method: 'DELETE',
     });
   }

@@ -73,10 +73,19 @@ export interface MessageVisibility {
   adminVisible: boolean;
 }
 
+export interface Attachment {
+  uploadId: string;
+  type: 'image' | 'video' | 'voice';
+  url: string;
+  filename: string;
+  size: number;
+}
+
 export interface SendMessagePayload {
   content: string;
   replyTo?: string;
   displayOverride?: string;
+  attachments?: Attachment[];
 }
 
 export interface SearchQuery {

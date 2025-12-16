@@ -154,6 +154,26 @@ export const deleteRoom = async (
   }
 };
 
+export const deleteRoomForUser = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { roomId } = req.params;
+    const userId = req.user!.userId;
+
+    await ChatRoomService.deleteRoomForUser(roomId, userId);
+
+    res.json({
+      success: true,
+      data: { success: true },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const deleteMessage = async (
   req: AuthenticatedRequest,
   res: Response,

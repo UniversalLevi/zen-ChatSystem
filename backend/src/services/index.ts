@@ -7,4 +7,6 @@ export { SystemMessageService } from './SystemMessageService';
 export { MentorshipService } from './MentorshipService';
 export { ModerationService } from './ModerationService';
 export { SearchService } from './SearchService';
+export { DMService } from './DMService';
+export { EmailService } from './EmailService';
 

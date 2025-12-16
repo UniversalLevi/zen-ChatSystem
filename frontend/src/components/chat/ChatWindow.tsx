@@ -30,6 +30,11 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
     const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
     const isNearBottom = scrollHeight - scrollTop - clientHeight < 150;
     setShowScrollButton(!isNearBottom);
+    
+    // Update scroll state - if user scrolls up, mark that we've scrolled
+    if (isNearBottom) {
+      hasScrolledToBottom.current = true;
+    }
   }, []);
 
   // Scroll to bottom
@@ -42,29 +47,46 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
     }
   }, []);
 
-  // Auto-scroll to bottom when room changes (initial load)
+  // Track if this is the initial load for a room
   const lastRoomId = useRef<string | null>(null);
+  const hasScrolledToBottom = useRef(false);
+
+  // Auto-scroll to bottom when room changes (initial load)
   useEffect(() => {
     if (currentRoom?._id && currentRoom._id !== lastRoomId.current) {
       lastRoomId.current = currentRoom._id;
-      // Wait for messages to load, then scroll to bottom
+      hasScrolledToBottom.current = false;
+    }
+  }, [currentRoom?._id]);
+
+  // Auto-scroll to bottom when messages finish loading (initial load or room change)
+  useEffect(() => {
+    if (!isLoading && messages.length > 0 && !hasScrolledToBottom.current) {
+      // Wait for DOM to update, then scroll
       const timer = setTimeout(() => {
         if (scrollRef.current) {
           scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+          hasScrolledToBottom.current = true;
         }
-      }, 100);
+      }, 50);
       return () => clearTimeout(timer);
     }
-  }, [currentRoom?._id, messages.length]);
+  }, [isLoading, messages.length]);
 
   // Auto-scroll on new messages (only if near bottom)
   useEffect(() => {
-    if (scrollRef.current && messages.length > 0) {
+    if (scrollRef.current && messages.length > 0 && hasScrolledToBottom.current) {
       const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
       const isNearBottom = scrollHeight - scrollTop - clientHeight < 200;
-      // Only auto-scroll if user is near bottom
+      
+      // Only auto-scroll if user is near bottom (don't interrupt if they scrolled up)
       if (isNearBottom) {
-        scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+        const timer = setTimeout(() => {
+          if (scrollRef.current) {
+            scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+          }
+        }, 50);
+        return () => clearTimeout(timer);
       }
     }
   }, [messages]);

@@ -5,6 +5,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useState, useRef, useEffect } from 'react';
 import { toast } from '@/stores/toastStore';
 import { api } from '@/lib/api';
+import { getAttachmentUrl } from '@/lib/utils';
 import {
   Hash,
   Users,
@@ -170,7 +171,7 @@ export function ChatHeader({ onScrollToMessage }: ChatHeaderProps) {
 
   // Get unique participants - combine room participants and message senders
   const allParticipants = (() => {
-    const participantMap = new Map<string, { _id: string; displayName: string; role?: string }>();
+    const participantMap = new Map<string, { _id: string; displayName: string; role?: string; profilePicture?: string }>();
     
     // Add room participants if available
     if (currentRoom.participants && Array.isArray(currentRoom.participants)) {
@@ -180,6 +181,7 @@ export function ChatHeader({ onScrollToMessage }: ChatHeaderProps) {
             _id: p._id,
             displayName: p.displayName || 'Unknown',
             role: p.role,
+            profilePicture: p.profilePicture,
           });
         }
       });
@@ -192,6 +194,7 @@ export function ChatHeader({ onScrollToMessage }: ChatHeaderProps) {
           _id: m.senderId._id,
           displayName: m.senderId.displayName || 'Unknown',
           role: m.senderRole,
+          profilePicture: m.senderId.profilePicture,
         });
       }
     });
@@ -438,12 +441,20 @@ export function ChatHeader({ onScrollToMessage }: ChatHeaderProps) {
                   {allParticipants.length > 0 ? (
                     allParticipants.map((participant) => (
                       <div key={participant._id} className="flex items-center gap-2 p-2 rounded-lg bg-zinc-800/30">
-                        <div className={clsx(
-                          'avatar w-7 h-7 text-xs',
-                          participant.role === 'ADMIN' ? 'avatar-admin' : 'avatar-copper'
-                        )}>
-                          {participant.displayName?.charAt(0).toUpperCase() || '?'}
-                        </div>
+                        {participant.profilePicture ? (
+                          <img
+                            src={getAttachmentUrl(participant.profilePicture)}
+                            alt={participant.displayName}
+                            className="w-7 h-7 rounded-full object-cover"
+                          />
+                        ) : (
+                          <div className={clsx(
+                            'avatar w-7 h-7 text-xs',
+                            participant.role === 'ADMIN' ? 'avatar-admin' : 'avatar-copper'
+                          )}>
+                            {participant.displayName?.charAt(0).toUpperCase() || '?'}
+                          </div>
+                        )}
                         <span className="text-sm text-zinc-300 flex-1">{participant.displayName}</span>
                         {participant.role === 'ADMIN' && (
                           <span className="badge badge-admin text-[9px]">ADMIN</span>

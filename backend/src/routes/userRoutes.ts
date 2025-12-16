@@ -1,10 +1,17 @@
 import { Router } from 'express';
-import { getAllUsers, getUserById, updatePermissions, updateStatus, createAdmin, updateRole } from '../controllers/userController';
+import { getAllUsers, getUserById, updatePermissions, updateStatus, createAdmin, updateRole, updateProfile, updateProfilePicture, getPublicProfile } from '../controllers/userController';
 import { authenticate, requireAdmin } from '../middleware/auth';
 
 const router = Router();
 
-// All routes require admin
+// Public profile route (no auth required)
+router.get('/:id/profile', getPublicProfile);
+
+// Profile routes (authenticated users can update their own profile)
+router.patch('/profile', authenticate, updateProfile);
+router.post('/profile-picture', authenticate, updateProfilePicture);
+
+// All routes below require admin
 router.use(authenticate, requireAdmin);
 
 router.get('/', getAllUsers);

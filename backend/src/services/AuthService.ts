@@ -12,7 +12,8 @@ export class AuthService {
   static async register(
     email: string,
     password: string,
-    displayName: string
+    displayName: string,
+    phone: string
   ): Promise<{ user: IUser; tokens: { accessToken: string; refreshToken: string } }> {
     // Check if user exists
     const existingUser = await User.findOne({ email: email.toLowerCase() });
@@ -25,6 +26,11 @@ export class AuthService {
       throw new BadRequestError('Password must be at least 8 characters', 'WEAK_PASSWORD');
     }
 
+    // Validate phone for new registrations (required for new users)
+    if (!phone || phone.trim() === '') {
+      throw new BadRequestError('Phone number is required', 'PHONE_REQUIRED');
+    }
+
     // Hash password
     const passwordHash = await bcrypt.hash(password, this.SALT_ROUNDS);
 
@@ -32,6 +38,7 @@ export class AuthService {
     const user = await User.create({
       email: email.toLowerCase(),
       displayName,
+      phone: phone.trim(),
       passwordHash,
       role: 'USER',
       status: 'active',
@@ -154,11 +161,16 @@ export class AuthService {
   static async createAdmin(
     email: string,
     password: string,
-    displayName: string
+    displayName: string,
+    phone: string
   ): Promise<IUser> {
     const existingUser = await User.findOne({ email: email.toLowerCase() });
     if (existingUser) {
       throw new ConflictError('Email already registered', 'EMAIL_EXISTS');
+    }
+
+    if (!phone || phone.trim() === '') {
+      throw new BadRequestError('Phone number is required', 'PHONE_REQUIRED');
     }
 
     const passwordHash = await bcrypt.hash(password, this.SALT_ROUNDS);
@@ -166,6 +178,7 @@ export class AuthService {
     const admin = await User.create({
       email: email.toLowerCase(),
       displayName,
+      phone: phone.trim(),
       passwordHash,
       role: 'ADMIN',
       status: 'active',

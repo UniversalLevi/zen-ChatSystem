@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
+import { useDMStore } from '@/stores/dmStore';
 import { ChatRoom, User } from '@/types';
 import { clsx } from 'clsx';
 import { api } from '@/lib/api';
@@ -37,6 +38,7 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
   const router = useRouter();
   const { user, logout } = useAuthStore();
   const { rooms, currentRoom, setCurrentRoom, loadRooms } = useChatStore();
+  const { unreadCount: dmUnreadCount } = useDMStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
@@ -84,7 +86,12 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
     if (!roomToDelete) return;
     setIsDeleting(true);
     try {
-      await api.deleteRoom(roomToDelete._id);
+      // Use admin endpoint for admins, user endpoint for regular users
+      if (isAdmin) {
+        await api.deleteRoom(roomToDelete._id);
+      } else {
+        await api.deleteRoomForUser(roomToDelete._id);
+      }
       toast.success('Deleted', 'Room has been deleted');
       // If current room was deleted, clear it
       if (currentRoom?._id === roomToDelete._id) {
@@ -94,7 +101,7 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
       setShowDeleteModal(false);
       setRoomToDelete(null);
     } catch (error) {
-      toast.error('Failed', 'Could not delete the room');
+      toast.error('Failed', error instanceof Error ? error.message : 'Could not delete the room');
     } finally {
       setIsDeleting(false);
     }
@@ -266,6 +273,8 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
             getRoomName={getRoomName}
             expanded={expandedSections.direct}
             onToggle={() => toggleSection('direct')}
+            isAdmin={isAdmin}
+            onDeleteRoom={handleDeleteRoom}
           />
         )}
 
@@ -289,6 +298,19 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
 
       {/* Footer */}
       <div className="p-4 border-t border-zinc-800/50 space-y-1">
+        <button
+          type="button"
+          onClick={() => handleNavigation('/dm')}
+          className="sidebar-item w-full relative"
+        >
+          <MessageSquare className="w-5 h-5" />
+          <span className="text-sm">Messages</span>
+          {dmUnreadCount > 0 && (
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 px-2 py-0.5 rounded-full bg-red-500 text-white text-xs font-medium">
+              {dmUnreadCount > 99 ? '99+' : dmUnreadCount}
+            </span>
+          )}
+        </button>
         <button
           type="button"
           onClick={() => handleNavigation('/profile')}
@@ -462,7 +484,9 @@ function RoomItem({
   onDelete?: (room: ChatRoom) => void;
 }) {
   const [showMenu, setShowMenu] = useState(false);
-  const canDelete = isAdmin && room.roomKey !== 'public:global'; // Can't delete main public room
+  // Users can delete DMs (user_dm, admin_dm), admins can delete any room except public
+  const canDelete = (isAdmin && room.roomKey !== 'public:global') || 
+                    (!isAdmin && (room.type === 'user_dm' || room.type === 'admin_dm'));
 
   return (
     <div className="relative group">

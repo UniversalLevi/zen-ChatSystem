@@ -1,6 +1,14 @@
 import mongoose, { Schema, Document, Types } from 'mongoose';
 import { ChatType, MessageType, UserRole, ForwardedFrom, MessageVisibility } from '../types';
 
+export interface Attachment {
+  uploadId: Types.ObjectId;
+  type: 'image' | 'video' | 'voice';
+  url: string;
+  filename: string;
+  size: number;
+}
+
 export interface IMessage extends Document {
   _id: Types.ObjectId;
   senderId: Types.ObjectId | null;
@@ -10,6 +18,7 @@ export interface IMessage extends Document {
   chatType: ChatType;
   messageType: MessageType;
   content: string;
+  attachments?: Attachment[];
   replyTo?: Types.ObjectId;
   forwardedFrom?: ForwardedFrom;
   visibility: MessageVisibility;
@@ -52,9 +61,19 @@ const messageSchema = new Schema<IMessage>(
     },
     content: {
       type: String,
-      required: true,
+      required: false, // Content is optional - validation happens in service layer
       maxlength: 2000,
+      default: '',
     },
+    attachments: [
+      {
+        uploadId: { type: Schema.Types.ObjectId, ref: 'Upload' },
+        type: { type: String, enum: ['image', 'video', 'voice'], required: true },
+        url: { type: String, required: true },
+        filename: { type: String, required: true },
+        size: { type: Number, required: true },
+      },
+    ],
     replyTo: {
       type: Schema.Types.ObjectId,
       ref: 'Message',

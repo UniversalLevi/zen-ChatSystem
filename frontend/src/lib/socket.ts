@@ -1,6 +1,6 @@
 import { io, Socket } from 'socket.io-client';
 import { api } from './api';
-import { Message } from '@/types';
+import { Message, Attachment } from '@/types';
 
 /**
  * Get Socket URL dynamically based on environment
@@ -163,8 +163,8 @@ class SocketClient {
     this.emit('leave_room', { roomId });
   }
 
-  sendMessage(roomId: string, content: string, replyTo?: string) {
-    this.emit('send_message', { roomId, content, replyTo });
+  sendMessage(roomId: string, content: string, replyTo?: string, attachments?: Attachment[]) {
+    this.emit('send_message', { roomId, content, replyTo, attachments });
   }
 
   editMessage(messageId: string, content: string) {
@@ -206,6 +206,31 @@ class SocketClient {
 
   unlockRoom(roomId: string) {
     this.emit('admin:unlock_room', { roomId });
+  }
+
+  // DM events
+  joinDMConversation(conversationId: string) {
+    this.emit('dm:join', { conversationId });
+  }
+
+  leaveDMConversation(conversationId: string) {
+    this.emit('dm:leave', { conversationId });
+  }
+
+  sendDM(conversationId: string, content: string, attachments?: Attachment[]) {
+    this.emit('dm:send', { conversationId, content, attachments });
+  }
+
+  startDMTyping(conversationId: string) {
+    this.emit('dm:typing', { conversationId, isTyping: true });
+  }
+
+  stopDMTyping(conversationId: string) {
+    this.emit('dm:typing', { conversationId, isTyping: false });
+  }
+
+  markDMAsRead(conversationId: string) {
+    this.emit('dm:read', { conversationId });
   }
 }
 

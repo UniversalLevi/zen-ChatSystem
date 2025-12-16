@@ -4,8 +4,11 @@ import { UserRole, UserStatus, BanType, UserPermissions } from '../types';
 export interface IUser extends Document {
   _id: Types.ObjectId;
   email: string;
-  phone?: string;
+  phone: string;
+  username?: string;
   displayName: string;
+  profilePicture?: string;
+  bio?: string;
   passwordHash: string;
   role: UserRole;
   status: UserStatus;
@@ -29,7 +32,18 @@ const userSchema = new Schema<IUser>(
     },
     phone: {
       type: String,
+      required: false, // Made optional to support existing users without phone
       trim: true,
+    },
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+      trim: true,
+      lowercase: true,
+      minlength: 3,
+      maxlength: 30,
+      match: /^[a-z0-9_]+$/, // alphanumeric and underscores only
     },
     displayName: {
       type: String,
@@ -37,6 +51,15 @@ const userSchema = new Schema<IUser>(
       trim: true,
       minlength: 2,
       maxlength: 50,
+    },
+    profilePicture: {
+      type: String,
+      trim: true,
+    },
+    bio: {
+      type: String,
+      trim: true,
+      maxlength: 2000, // ~300 words
     },
     passwordHash: {
       type: String,
@@ -91,6 +114,7 @@ const userSchema = new Schema<IUser>(
 
 // Index for searching (email index already created by unique: true)
 userSchema.index({ displayName: 'text' });
+userSchema.index({ username: 'text' });
 userSchema.index({ role: 1, status: 1 });
 
 export const User = mongoose.model<IUser>('User', userSchema);

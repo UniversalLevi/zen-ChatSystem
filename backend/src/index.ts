@@ -2,12 +2,14 @@ import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { createServer } from 'http';
+import path from 'path';
 import { config } from './config';
 import { connectDatabase } from './config/database';
 import { initializeSocket } from './socket';
 import routes from './routes';
 import { errorHandler } from './middleware/errorHandler';
 import { apiRateLimiter } from './middleware/rateLimit';
+import { UploadService } from './services/UploadService';
 
 const app = express();
 const httpServer = createServer(app);
@@ -27,6 +29,12 @@ app.use(cookieParser());
 
 // Rate limiting
 app.use('/api', apiRateLimiter);
+
+// Ensure upload directories exist
+UploadService.ensureUploadDirectories();
+
+// Static file serving for uploads
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
 
 // Routes
 app.use('/api', routes);

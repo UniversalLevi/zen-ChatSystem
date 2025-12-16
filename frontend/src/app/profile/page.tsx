@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { toast } from '@/stores/toastStore';
 import { api } from '@/lib/api';
+import { getAttachmentUrl } from '@/lib/utils';
 import {
   ArrowLeft,
   User,
@@ -19,6 +20,7 @@ import {
   Loader2,
   Save,
   MessageSquare,
+  Phone,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -27,8 +29,13 @@ export default function ProfilePage() {
   const { user, isAuthenticated, isLoading, checkAuth } = useAuthStore();
   const [mounted, setMounted] = useState(false);
   const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
+  const [bio, setBio] = useState('');
+  const [phone, setPhone] = useState('');
+  const [profilePicture, setProfilePicture] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
+  const [wordCount, setWordCount] = useState(0);
 
   useEffect(() => {
     setMounted(true);
@@ -37,7 +44,12 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (user) {
-      setDisplayName(user.displayName);
+      setDisplayName(user.displayName || '');
+      setUsername(user.username || '');
+      setBio(user.bio || '');
+      setPhone(user.phone || '');
+      setProfilePicture(user.profilePicture || '');
+      setWordCount((user.bio || '').split(/\s+/).filter(w => w.length > 0).length);
     }
   }, [user]);
 
@@ -48,19 +60,37 @@ export default function ProfilePage() {
   }, [mounted, isLoading, isAuthenticated, router]);
 
   const handleSaveProfile = async () => {
-    if (!hasChanges || isSaving) return;
+    if (!hasChanges || isSaving || !user) return;
     
     setIsSaving(true);
     try {
-      // TODO: Implement profile update API
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await api.updateProfile({
+        displayName,
+        username: username || undefined,
+        bio: bio || undefined,
+        phone,
+      });
       toast.success('Profile updated', 'Your changes have been saved');
       setHasChanges(false);
+      // Refresh user data
+      await checkAuth();
     } catch (error) {
-      toast.error('Failed to save', 'Could not update your profile');
+      toast.error('Failed to save', error instanceof Error ? error.message : 'Could not update your profile');
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleBioChange = (value: string) => {
+    setBio(value);
+    const words = value.split(/\s+/).filter(w => w.length > 0).length;
+    setWordCount(words);
+    setHasChanges(
+      value !== (user?.bio || '') ||
+      displayName !== (user?.displayName || '') ||
+      username !== (user?.username || '') ||
+      phone !== (user?.phone || '')
+    );
   };
 
   const getStatusInfo = () => {
@@ -197,14 +227,85 @@ export default function ProfilePage() {
         <div className="surface-elevated rounded-2xl p-6 sm:p-8">
           {/* Avatar Section */}
           <div className="flex flex-col sm:flex-row items-center gap-6 mb-8">
-            <div className={clsx(
-              'avatar w-20 h-20 text-2xl',
-              user.role === 'ADMIN' ? 'avatar-admin' : 'avatar-copper'
-            )}>
-              {user.displayName.charAt(0).toUpperCase()}
+            <div className="relative">
+              {profilePicture ? (
+                <img
+                  src={getAttachmentUrl(profilePicture)}
+                  alt={displayName}
+                  className="w-20 h-20 rounded-full object-cover border-2 border-copper-500/50"
+                />
+              ) : (
+                <div className={clsx(
+                  'avatar w-20 h-20 text-2xl',
+                  user.role === 'ADMIN' ? 'avatar-admin' : 'avatar-copper'
+                )}>
+                  {user.displayName.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <label className="absolute bottom-0 right-0 bg-copper-500 text-charcoal-950 rounded-full p-1.5 cursor-pointer hover:bg-copper-400 transition-colors">
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+
+                    // Validate file type
+                    if (!file.type.startsWith('image/')) {
+                      toast.error('Invalid file type', 'Please select an image file');
+                      return;
+                    }
+
+                    // Validate file size (max 10MB for profile pictures)
+                    const maxSize = 10 * 1024 * 1024; // 10MB
+                    if (file.size > maxSize) {
+                      toast.error('File too large', 'Profile picture must be less than 10MB');
+                      return;
+                    }
+
+                    try {
+                      // Show loading state
+                      toast.info('Uploading...', 'Please wait while we upload your profile picture');
+
+                      // Upload the file
+                      const uploadResponse = await api.uploadFile(file);
+                      
+                      if (!uploadResponse.data || !uploadResponse.data.url) {
+                        throw new Error('Upload failed - no URL returned');
+                      }
+
+                      // Get the full URL for the uploaded image
+                      const imageUrl = getAttachmentUrl(uploadResponse.data.url);
+
+                      // Update profile picture
+                      await api.updateProfilePicture(imageUrl);
+                      
+                      // Update local state
+                      setProfilePicture(imageUrl);
+                      
+                      // Refresh user data
+                      await checkAuth();
+                      
+                      toast.success('Profile picture updated', 'Your profile picture has been updated successfully');
+                    } catch (error) {
+                      console.error('Profile picture upload error:', error);
+                      toast.error(
+                        'Upload failed',
+                        error instanceof Error ? error.message : 'Could not upload your profile picture'
+                      );
+                    } finally {
+                      // Reset file input
+                      e.target.value = '';
+                    }
+                  }}
+                />
+                <User className="w-4 h-4" />
+              </label>
             </div>
             <div className="text-center sm:text-left">
               <h2 className="text-xl font-semibold text-zinc-100">{user.displayName}</h2>
+              {user.username && <p className="text-zinc-400 text-sm">@{user.username}</p>}
               <p className="text-zinc-500">{user.email}</p>
               <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">
                 {user.role === 'ADMIN' ? (
@@ -237,7 +338,12 @@ export default function ProfilePage() {
                   value={displayName}
                   onChange={(e) => {
                     setDisplayName(e.target.value);
-                    setHasChanges(e.target.value !== user.displayName);
+                    setHasChanges(
+                      e.target.value !== (user?.displayName || '') ||
+                      username !== (user?.username || '') ||
+                      bio !== (user?.bio || '') ||
+                      phone !== (user?.phone || '')
+                    );
                   }}
                   className="input-field input-with-icon"
                   placeholder="Your display name"
@@ -245,6 +351,80 @@ export default function ProfilePage() {
                   maxLength={50}
                 />
               </div>
+            </div>
+
+            <div>
+              <label htmlFor="username" className="block text-sm font-medium text-zinc-400 mb-2">
+                Username
+              </label>
+              <div className="relative">
+                <User className="input-icon" />
+                <input
+                  id="username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => {
+                    const value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+                    setUsername(value);
+                    setHasChanges(
+                      displayName !== (user?.displayName || '') ||
+                      value !== (user?.username || '') ||
+                      bio !== (user?.bio || '') ||
+                      phone !== (user?.phone || '')
+                    );
+                  }}
+                  className="input-field input-with-icon"
+                  placeholder="username"
+                  minLength={3}
+                  maxLength={30}
+                />
+              </div>
+              <p className="text-xs text-zinc-600 mt-1">3-30 characters, lowercase letters, numbers, and underscores only</p>
+            </div>
+
+            <div>
+              <label htmlFor="phone" className="block text-sm font-medium text-zinc-400 mb-2">
+                Phone Number
+              </label>
+              <div className="relative">
+                <Phone className="input-icon" />
+                <input
+                  id="phone"
+                  type="tel"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    setHasChanges(
+                      displayName !== (user?.displayName || '') ||
+                      username !== (user?.username || '') ||
+                      bio !== (user?.bio || '') ||
+                      e.target.value !== (user?.phone || '')
+                    );
+                  }}
+                  className="input-field input-with-icon"
+                  placeholder="+1234567890"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="bio" className="block text-sm font-medium text-zinc-400 mb-2">
+                Bio
+              </label>
+              <textarea
+                id="bio"
+                value={bio}
+                onChange={(e) => handleBioChange(e.target.value)}
+                className="input-field w-full min-h-[120px] resize-y"
+                placeholder="Tell us about yourself..."
+                maxLength={2000}
+              />
+              <p className={clsx(
+                'text-xs mt-1',
+                wordCount > 300 ? 'text-red-400' : 'text-zinc-600'
+              )}>
+                {wordCount} / 300 words
+              </p>
             </div>
 
             <div>

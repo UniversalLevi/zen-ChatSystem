@@ -4,12 +4,15 @@ import { Message, User } from '@/types';
 import { clsx } from 'clsx';
 import { format, isToday, isYesterday } from 'date-fns';
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
-import { Reply, Forward, AlertCircle, CheckCheck, Trash2, Copy, MoreHorizontal, Edit2, X, Check, Loader2, Shield } from 'lucide-react';
+import { Reply, Forward, AlertCircle, CheckCheck, Trash2, Copy, MoreHorizontal, Edit2, X, Check, Loader2, Shield, Image, Video, FileAudio, Play, MessageSquare } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { toast } from '@/stores/toastStore';
 import { api } from '@/lib/api';
 import { socketClient } from '@/lib/socket';
+import { UserProfileModal } from '@/components/UserProfileModal';
+import { getAttachmentUrl } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 interface MessageListProps {
   messages: Message[];
@@ -145,16 +148,21 @@ function MessageBubble({
   onReply?: (message: Message) => void;
   onReplyClick?: (messageId: string) => void;
 }) {
+  const router = useRouter();
   const { user } = useAuthStore();
-  const { removeMessage, updateMessage } = useChatStore();
+  const { removeMessage, updateMessage, createDM, setCurrentRoom, loadRooms } = useChatStore();
   const [showMenu, setShowMenu] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [showUserModal, setShowUserModal] = useState(false);
+  const [showAdminUserModal, setShowAdminUserModal] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState(message.content);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [isCreatingDM, setIsCreatingDM] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const editInputRef = useRef<HTMLTextAreaElement>(null);
 
   const senderName = message.senderDisplayOverride || message.senderId?.displayName || 'Unknown';
@@ -256,8 +264,36 @@ function MessageBubble({
   };
 
   const handleAvatarClick = () => {
-    if (currentUserIsAdmin && !isOwn && message.senderId) {
-      setShowUserModal(true);
+    if (message.senderId) {
+      if (currentUserIsAdmin) {
+        // Admin sees full user info modal
+        setShowAdminUserModal(true);
+      } else {
+        // Regular users see public profile
+        setSelectedUserId(message.senderId._id);
+        setShowUserModal(true);
+      }
+    }
+  };
+
+  const handleStartDM = async (targetUserId: string) => {
+    if (isCreatingDM || !targetUserId || targetUserId === user?._id) return;
+    
+    setIsCreatingDM(true);
+    try {
+      // Create or get DM room
+      const dmRoom = await createDM(targetUserId);
+      
+      // Set as current room and load messages
+      setCurrentRoom(dmRoom);
+      await loadRooms(); // Refresh rooms list
+      
+      toast.success('DM Created', 'Direct message conversation started');
+    } catch (error) {
+      console.error('Failed to create DM:', error);
+      toast.error('Failed', error instanceof Error ? error.message : 'Could not start direct message');
+    } finally {
+      setIsCreatingDM(false);
     }
   };
 
@@ -279,12 +315,24 @@ function MessageBubble({
                 type="button"
                 onClick={handleAvatarClick}
                 className={clsx(
-                  'avatar w-7 h-7 sm:w-8 sm:h-8 text-xs sm:text-sm',
-                  isAdmin ? 'avatar-admin' : 'avatar-copper',
+                  'w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0',
                   currentUserIsAdmin && 'cursor-pointer hover:ring-2 hover:ring-copper-500/50 transition-all'
                 )}
               >
-                {senderName.charAt(0).toUpperCase()}
+                {message.senderId?.profilePicture ? (
+                  <img
+                    src={getAttachmentUrl(message.senderId.profilePicture)}
+                    alt={senderName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className={clsx(
+                    'avatar w-full h-full text-xs sm:text-sm',
+                    isAdmin ? 'avatar-admin' : 'avatar-copper'
+                  )}>
+                    {senderName.charAt(0).toUpperCase()}
+                  </div>
+                )}
               </button>
             )}
           </div>
@@ -386,16 +434,57 @@ function MessageBubble({
                     : 'message-other rounded-tl-md'
                 )}
               >
-                <p className="text-xs sm:text-sm text-zinc-100 whitespace-pre-wrap break-words leading-relaxed pr-6">
-                  {message.content}
-                </p>
+                {/* Attachments */}
+                {message.attachments && message.attachments.length > 0 && (
+                  <div className="mb-2 space-y-2">
+                    {message.attachments.map((attachment, idx) => (
+                      <div key={idx} className="rounded-lg overflow-hidden">
+                        {attachment.type === 'image' ? (
+                          <img
+                            src={getAttachmentUrl(attachment.url)}
+                            alt={attachment.filename}
+                            className="max-w-full max-h-96 rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+                            onClick={() => window.open(getAttachmentUrl(attachment.url), '_blank')}
+                          />
+                        ) : attachment.type === 'video' ? (
+                          <video
+                            src={getAttachmentUrl(attachment.url)}
+                            controls
+                            className="max-w-full max-h-96 rounded-lg"
+                          >
+                            Your browser does not support the video tag.
+                          </video>
+                        ) : (
+                          <div className="flex items-center gap-3 px-4 py-3 bg-zinc-800/50 rounded-lg">
+                            <FileAudio className="w-5 h-5 text-copper-500 flex-shrink-0" />
+                            <audio 
+                              src={getAttachmentUrl(attachment.url)} 
+                              controls 
+                              className="flex-1 min-w-0"
+                              preload="metadata"
+                            >
+                              Your browser does not support the audio element.
+                            </audio>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {message.content && (
+                  <p className="text-xs sm:text-sm text-zinc-100 whitespace-pre-wrap break-words leading-relaxed pr-6">
+                    {message.content}
+                  </p>
+                )}
 
                 {/* Menu trigger (appears on hover) */}
                 <button
+                  ref={menuButtonRef}
                   type="button"
                   onClick={() => setShowMenu(!showMenu)}
                   className={clsx(
-                    'absolute top-1 right-1 p-1 rounded-lg transition-all',
+                    'absolute top-1 right-1 p-1 rounded-lg transition-all z-10',
                     showMenu
                       ? 'opacity-100 bg-zinc-700/50'
                       : 'opacity-0 group-hover:opacity-100 hover:bg-zinc-700/50'
@@ -409,9 +498,12 @@ function MessageBubble({
             {/* Context Menu */}
             {showMenu && !isEditing && (
               <div
+                ref={menuRef}
                 className={clsx(
-                  'absolute top-full mt-1 w-40 surface-elevated rounded-xl py-1 shadow-xl z-50 animate-fade-in',
-                  isOwn ? 'right-0' : 'left-0'
+                  'absolute w-40 surface-elevated rounded-xl py-1 shadow-xl z-50 animate-fade-in',
+                  isOwn 
+                    ? 'top-8 right-1' 
+                    : 'top-8 left-1'
                 )}
               >
                 <button
@@ -515,11 +607,25 @@ function MessageBubble({
         </div>
       )}
 
-      {/* User Info Modal (for admins) */}
-      {showUserModal && message.senderId && (
+      {/* User Profile Modal (for regular users) */}
+      {showUserModal && selectedUserId && (
+        <UserProfileModal
+          userId={selectedUserId}
+          isOpen={showUserModal}
+          onClose={() => {
+            setShowUserModal(false);
+            setSelectedUserId(null);
+          }}
+          onStartDM={handleStartDM}
+        />
+      )}
+
+      {/* Admin User Info Modal */}
+      {showAdminUserModal && message.senderId && (
         <UserInfoModal
           user={message.senderId as unknown as User}
-          onClose={() => setShowUserModal(false)}
+          onClose={() => setShowAdminUserModal(false)}
+          onStartDM={handleStartDM}
         />
       )}
     </>
@@ -538,9 +644,11 @@ function SystemMessage({ message }: { message: Message }) {
 }
 
 // User Info Modal Component for admins
-function UserInfoModal({ user, onClose }: { user: User; onClose: () => void }) {
+function UserInfoModal({ user, onClose, onStartDM }: { user: User; onClose: () => void; onStartDM?: (userId: string) => void }) {
+  const { user: currentUser } = useAuthStore();
   const [isLoading, setIsLoading] = useState(false);
   const [fullUser, setFullUser] = useState<User | null>(null);
+  const canDM = onStartDM && user._id !== currentUser?._id;
 
   useEffect(() => {
     const loadUser = async () => {
@@ -629,7 +737,22 @@ function UserInfoModal({ user, onClose }: { user: User; onClose: () => void }) {
               </div>
             )}
 
-            <div className="pt-4 border-t border-zinc-800/50">
+            <div className="pt-4 border-t border-zinc-800/50 space-y-2">
+              {canDM && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onStartDM) {
+                      onStartDM(user._id);
+                    }
+                    onClose();
+                  }}
+                  className="w-full px-4 py-2.5 rounded-xl font-medium bg-copper-500/20 text-copper-400 hover:bg-copper-500/30 transition-colors flex items-center justify-center gap-2"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Send Message
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => handleAction('manage')}

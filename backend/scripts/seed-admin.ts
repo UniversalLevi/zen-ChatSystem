@@ -11,6 +11,7 @@ async function seedAdmin() {
     const User = mongoose.model('User', new mongoose.Schema({
       email: String,
       displayName: String,
+      phone: String,
       passwordHash: String,
       role: String,
       status: String,
@@ -41,6 +42,7 @@ async function seedAdmin() {
     await User.create({
       email: 'admin@example.com',
       displayName: 'Admin',
+      phone: '0000000000', // Default phone for admin seed
       passwordHash,
       role: 'ADMIN',
       status: 'active',

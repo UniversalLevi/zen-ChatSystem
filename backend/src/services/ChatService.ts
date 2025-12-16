@@ -19,12 +19,26 @@ export class ChatService {
 
     const room = await ChatRoomService.getById(roomId);
 
-    // Validate content
-    if (payload.content.length < messageRules.minLength) {
-      throw new BadRequestError('Message too short', 'MESSAGE_TOO_SHORT');
-    }
-    if (payload.content.length > messageRules.maxLength) {
+    // Validate content (allow empty if attachments exist)
+    const hasAttachments = payload.attachments && payload.attachments.length > 0;
+    const content = (payload.content || '').trim();
+    
+    if (!hasAttachments) {
+      // If no attachments, content is required
+      if (!content || content.length < messageRules.minLength) {
+        throw new BadRequestError('Message too short', 'MESSAGE_TOO_SHORT');
+      }
+      if (content.length > messageRules.maxLength) {
+        throw new BadRequestError('Message too long', 'MESSAGE_TOO_LONG');
+      }
+    } else if (content.length > messageRules.maxLength) {
+      // If attachments exist, content is optional but must not exceed max length
       throw new BadRequestError('Message too long', 'MESSAGE_TOO_LONG');
+    }
+    
+    // Ensure at least content or attachments exist
+    if (!hasAttachments && !content) {
+      throw new BadRequestError('Message content or attachment is required', 'EMPTY_MESSAGE');
     }
 
     const messageData: Partial<IMessage> = {
@@ -33,9 +47,20 @@ export class ChatService {
       chatRoomId: new Types.ObjectId(roomId),
       chatType: room.type,
       messageType: 'user',
-      content: payload.content.trim(),
+      content: content,
       visibility: { userVisible: true, adminVisible: true },
     };
+
+    // Handle attachments
+    if (payload.attachments && payload.attachments.length > 0) {
+      messageData.attachments = payload.attachments.map((att) => ({
+        uploadId: new Types.ObjectId(att.uploadId),
+        type: att.type,
+        url: att.url,
+        filename: att.filename,
+        size: att.size,
+      }));
+    }
 
     // Handle reply
     if (payload.replyTo) {
@@ -90,11 +115,11 @@ export class ChatService {
 
     const total = await Message.countDocuments(query);
     const messages = await Message.find(query)
-      .populate('senderId', 'displayName role')
+      .populate('senderId', 'displayName role profilePicture')
       .populate({
         path: 'replyTo',
         select: 'content senderId',
-        populate: { path: 'senderId', select: 'displayName' }
+        populate: { path: 'senderId', select: 'displayName profilePicture' }
       })
       .skip((page - 1) * limit)
       .limit(limit)

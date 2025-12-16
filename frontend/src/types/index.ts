@@ -9,8 +9,11 @@ export type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
 export interface User {
   _id: string;
   email: string;
-  phone?: string;
+  phone: string;
+  username?: string;
   displayName: string;
+  profilePicture?: string;
+  bio?: string;
   role: UserRole;
   status: UserStatus;
   banType?: 'soft' | 'hard';
@@ -28,15 +31,24 @@ export interface UserPermissions {
   monitorable: boolean;
 }
 
+export interface Attachment {
+  uploadId: string;
+  type: 'image' | 'video' | 'voice';
+  url: string;
+  filename: string;
+  size: number;
+}
+
 export interface Message {
   _id: string;
-  senderId: { _id: string; displayName: string; role: UserRole } | null;
+  senderId: { _id: string; displayName: string; role: UserRole; profilePicture?: string } | null;
   senderRole: UserRole;
   senderDisplayOverride?: string;
   chatRoomId: string;
   chatType: ChatType;
   messageType: MessageType;
   content: string;
+  attachments?: Attachment[];
   replyTo?: { _id: string; content: string; senderId?: { displayName: string } };
   forwardedFrom?: {
     originalSenderName: string;

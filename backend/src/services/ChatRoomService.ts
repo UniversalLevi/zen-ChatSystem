@@ -4,6 +4,7 @@ import { ChatType } from '../types';
 import { NotFoundError, ForbiddenError } from '../utils/errors';
 import { generateRoomKey } from '../utils/helpers';
 import { AuditService } from './AuditService';
+import { UserService } from './UserService';
 
 export class ChatRoomService {
   static async getById(roomId: string | Types.ObjectId): Promise<IChatRoom> {
@@ -110,6 +111,29 @@ export class ChatRoomService {
     });
   }
 
+  static async deleteRoomForUser(roomId: string, userId: string): Promise<void> {
+    const room = await this.getById(roomId);
+
+    // Only allow deleting DMs (user_dm and admin_dm)
+    if (room.type !== 'user_dm' && room.type !== 'admin_dm') {
+      throw new ForbiddenError('Can only delete direct messages', 'CANNOT_DELETE_ROOM_TYPE');
+    }
+
+    // Verify user is a participant
+    const isParticipant = room.participants.some(
+      (p) => p.toString() === userId
+    );
+    if (!isParticipant) {
+      throw new ForbiddenError('You are not a participant in this room', 'NOT_PARTICIPANT');
+    }
+
+    // Delete all messages in the room
+    await Message.deleteMany({ chatRoomId: room._id });
+
+    // Delete the room
+    await ChatRoom.findByIdAndDelete(roomId);
+  }
+
   static async getOrCreateUserDM(
     userId1: string,
     userId2: string
@@ -120,9 +144,15 @@ export class ChatRoomService {
     let room = await this.getByRoomKey(roomKey);
 
     if (!room) {
+      // Fetch both users to get their display names
+      const user1 = await UserService.getById(sortedIds[0]);
+      const user2 = await UserService.getById(sortedIds[1]);
+      const roomName = `${user1.displayName} and ${user2.displayName} DM`;
+
       room = await ChatRoom.create({
         type: 'user_dm',
         roomKey,
+        name: roomName,
         isPublic: false,
         participants: [
           new Types.ObjectId(sortedIds[0]),
@@ -133,6 +163,13 @@ export class ChatRoomService {
         monitoringAdmins: [],
         lastMessageAt: new Date(),
       });
+    } else if (!room.name) {
+      // Update existing room if it doesn't have a name
+      const user1 = await UserService.getById(sortedIds[0]);
+      const user2 = await UserService.getById(sortedIds[1]);
+      const roomName = `${user1.displayName} and ${user2.displayName} DM`;
+      room.name = roomName;
+      await room.save();
     }
 
     return room;
@@ -147,9 +184,15 @@ export class ChatRoomService {
     let room = await this.getByRoomKey(roomKey);
 
     if (!room) {
+      // Fetch both users to get their display names
+      const admin = await UserService.getById(adminId);
+      const user = await UserService.getById(userId);
+      const roomName = `${admin.displayName} and ${user.displayName} DM`;
+
       room = await ChatRoom.create({
         type: 'admin_dm',
         roomKey,
+        name: roomName,
         isPublic: false,
         participants: [
           new Types.ObjectId(adminId),
@@ -160,6 +203,13 @@ export class ChatRoomService {
         monitoringAdmins: [],
         lastMessageAt: new Date(),
       });
+    } else if (!room.name) {
+      // Update existing room if it doesn't have a name
+      const admin = await UserService.getById(adminId);
+      const user = await UserService.getById(userId);
+      const roomName = `${admin.displayName} and ${user.displayName} DM`;
+      room.name = roomName;
+      await room.save();
     }
 
     return room;
@@ -196,7 +246,9 @@ export class ChatRoomService {
         { isPublic: true },
         { participants: new Types.ObjectId(userId) },
       ],
-    }).sort({ lastMessageAt: -1 });
+    })
+      .populate('participants', 'displayName role profilePicture')
+      .sort({ lastMessageAt: -1 });
 
     return rooms;
   }

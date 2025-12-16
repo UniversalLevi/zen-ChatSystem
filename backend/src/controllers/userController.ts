@@ -161,13 +161,13 @@ export const createAdmin = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { email, password, displayName } = req.body;
+    const { email, password, displayName, phone } = req.body;
     const adminId = req.user!.userId;
 
-    if (!email || !password || !displayName) {
+    if (!email || !password || !displayName || !phone) {
       res.status(400).json({
         success: false,
-        error: 'Email, password, and display name are required',
+        error: 'Email, password, display name, and phone number are required',
       });
       return;
     }
@@ -180,7 +180,7 @@ export const createAdmin = async (
       return;
     }
 
-    const admin = await AuthService.createAdmin(email, password, displayName);
+    const admin = await AuthService.createAdmin(email, password, displayName, phone);
 
     // Audit log
     await AuditService.log({
@@ -256,6 +256,88 @@ export const updateRole = async (
         displayName: updatedUser.displayName,
         role: updatedUser.role,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateProfile = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const userId = req.user!.userId;
+    const { displayName, username, bio, phone } = req.body;
+
+    const user = await UserService.updateProfile(userId, {
+      displayName,
+      username,
+      bio,
+      phone,
+    });
+
+    res.json({
+      success: true,
+      data: {
+        _id: user._id,
+        email: user.email,
+        phone: user.phone,
+        username: user.username,
+        displayName: user.displayName,
+        profilePicture: user.profilePicture,
+        bio: user.bio,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateProfilePicture = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const userId = req.user!.userId;
+    const { profilePicture } = req.body;
+
+    if (!profilePicture) {
+      res.status(400).json({
+        success: false,
+        error: 'Profile picture URL is required',
+      });
+      return;
+    }
+
+    const user = await UserService.updateProfilePicture(userId, profilePicture);
+
+    res.json({
+      success: true,
+      data: {
+        _id: user._id,
+        profilePicture: user.profilePicture,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getPublicProfile = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const profile = await UserService.getPublicProfile(id);
+
+    res.json({
+      success: true,
+      data: profile,
     });
   } catch (error) {
     next(error);

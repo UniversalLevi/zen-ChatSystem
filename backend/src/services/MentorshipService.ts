@@ -210,7 +210,7 @@ export class MentorshipService {
       chatRoomId: session.chatRoomId,
       deletedAt: null,
     })
-      .populate('senderId', 'displayName')
+      .populate('senderId', 'displayName profilePicture')
       .sort({ createdAt: 1 });
 
     return { session, messages };

@@ -4,13 +4,14 @@ import { useState, FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuthStore } from '@/stores/authStore';
-import { MessageSquare, Mail, Lock, User, ArrowRight, AlertCircle, Check, Loader2 } from 'lucide-react';
+import { MessageSquare, Mail, Lock, User, ArrowRight, AlertCircle, Check, Loader2, Phone } from 'lucide-react';
 
 export default function RegisterPage() {
   const router = useRouter();
   const { register, isLoading, error, clearError } = useAuthStore();
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [validationError, setValidationError] = useState('');
@@ -37,9 +38,14 @@ export default function RegisterPage() {
       return;
     }
 
+    if (!phone) {
+      setValidationError('Phone number is required');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      await register(email, password, displayName);
+      await register(email, password, displayName, phone);
       router.push('/chat');
     } catch {
       // Error handled by store
@@ -159,6 +165,29 @@ export default function RegisterPage() {
                     }}
                     className="input-field input-with-icon"
                     placeholder="you@example.com"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="phone" className="block text-sm font-medium text-zinc-400 mb-2">
+                  Phone number
+                </label>
+                <div className="relative">
+                  <Phone className="input-icon" />
+                  <input
+                    id="phone"
+                    name="phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => {
+                      setPhone(e.target.value);
+                      clearError();
+                    }}
+                    className="input-field input-with-icon"
+                    placeholder="+1234567890"
                     required
                   />
                 </div>
