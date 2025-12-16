@@ -10,7 +10,9 @@ export type MentorshipStatus = 'scheduled' | 'active' | 'paused' | 'ended';
 
 export type AuditAction = 
   | 'message_deleted' 
-  | 'message_forwarded' 
+  | 'message_forwarded'
+  | 'message_pinned'
+  | 'message_unpinned' 
   | 'user_muted' 
   | 'user_banned' 
   | 'user_timed_out' 

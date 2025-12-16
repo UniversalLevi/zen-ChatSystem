@@ -60,6 +60,9 @@ export interface Message {
     userVisible: boolean;
     adminVisible: boolean;
   };
+  pinned: boolean;
+  pinnedAt?: string;
+  pinnedBy?: { _id: string; displayName: string };
   createdAt: string;
   editedAt?: string;
   deletedAt?: string;

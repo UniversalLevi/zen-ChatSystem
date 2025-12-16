@@ -4,7 +4,7 @@ import { Message, User } from '@/types';
 import { clsx } from 'clsx';
 import { format, isToday, isYesterday } from 'date-fns';
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
-import { Reply, Forward, AlertCircle, CheckCheck, Trash2, Copy, MoreHorizontal, Edit2, X, Check, Loader2, Shield, Image, Video, FileAudio, Play, MessageSquare } from 'lucide-react';
+import { Reply, Forward, AlertCircle, CheckCheck, Trash2, Copy, MoreHorizontal, Edit2, X, Check, Loader2, Shield, Image, Video, FileAudio, Play, MessageSquare, Pin, PinOff } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { toast } from '@/stores/toastStore';
@@ -41,11 +41,20 @@ export const MessageList = forwardRef<MessageListRef, MessageListProps>(
       },
     }));
 
-    // Group messages by date
+    // Separate pinned and regular messages, sort pinned by pinnedAt
+    const pinnedMessages = messages
+      .filter((m) => m.pinned)
+      .sort((a, b) => {
+        if (!a.pinnedAt || !b.pinnedAt) return 0;
+        return new Date(b.pinnedAt).getTime() - new Date(a.pinnedAt).getTime();
+      });
+    const regularMessages = messages.filter((m) => !m.pinned);
+
+    // Group regular messages by date
     const groupedMessages: { date: string; messages: Message[] }[] = [];
     let currentDate = '';
 
-    messages.forEach((message) => {
+    regularMessages.forEach((message) => {
       const messageDate = new Date(message.createdAt);
       const dateKey = format(messageDate, 'yyyy-MM-dd');
       
@@ -75,6 +84,45 @@ export const MessageList = forwardRef<MessageListRef, MessageListProps>(
 
     return (
       <div className="space-y-6">
+        {/* Pinned Messages Section */}
+        {pinnedMessages.length > 0 && (
+          <div className="mb-6">
+            <div className="flex items-center gap-2 mb-3 px-2">
+              <Pin className="w-4 h-4 text-copper-500" />
+              <span className="text-xs font-medium text-copper-400">Pinned Messages</span>
+            </div>
+            <div className="space-y-1">
+              {pinnedMessages.map((message) => {
+                const isOwn = message.senderId?._id === currentUserId;
+                const isSystem = message.messageType === 'system';
+                if (isSystem) {
+                  return <SystemMessage key={message._id} message={message} />;
+                }
+                return (
+                  <div
+                    key={message._id}
+                    ref={(el) => {
+                      if (el) messageRefs.current.set(message._id, el);
+                    }}
+                  >
+                    <MessageBubble
+                      message={message}
+                      isOwn={isOwn}
+                      showAvatar={true}
+                      isGrouped={false}
+                      isHighlighted={highlightedMessageId === message._id}
+                      onReply={onReply}
+                      onReplyClick={handleReplyClick}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <div className="h-px bg-zinc-800/50 my-4" />
+          </div>
+        )}
+
+        {/* Regular Messages */}
         {groupedMessages.map((group) => (
           <div key={group.date}>
             {/* Date separator */}
@@ -161,6 +209,7 @@ function MessageBubble({
   const [editContent, setEditContent] = useState(message.content);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [isCreatingDM, setIsCreatingDM] = useState(false);
+  const [isPinning, setIsPinning] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const editInputRef = useRef<HTMLTextAreaElement>(null);
@@ -294,6 +343,36 @@ function MessageBubble({
       toast.error('Failed', error instanceof Error ? error.message : 'Could not start direct message');
     } finally {
       setIsCreatingDM(false);
+    }
+  };
+
+  const handlePinMessage = async () => {
+    if (isPinning) return;
+    setIsPinning(true);
+    try {
+      await api.pinMessage(message._id);
+      updateMessage(message._id, { pinned: true, pinnedAt: new Date().toISOString(), pinnedBy: user ? { _id: user._id, displayName: user.displayName } : undefined });
+      toast.success('Pinned', 'Message has been pinned');
+      setShowMenu(false);
+    } catch (error) {
+      toast.error('Failed to pin', 'Could not pin the message');
+    } finally {
+      setIsPinning(false);
+    }
+  };
+
+  const handleUnpinMessage = async () => {
+    if (isPinning) return;
+    setIsPinning(true);
+    try {
+      await api.unpinMessage(message._id);
+      updateMessage(message._id, { pinned: false, pinnedAt: undefined, pinnedBy: undefined });
+      toast.success('Unpinned', 'Message has been unpinned');
+      setShowMenu(false);
+    } catch (error) {
+      toast.error('Failed to unpin', 'Could not unpin the message');
+    } finally {
+      setIsPinning(false);
     }
   };
 
@@ -472,6 +551,16 @@ function MessageBubble({
                   </div>
                 )}
 
+                {/* Pinned indicator */}
+                {message.pinned && (
+                  <div className="flex items-center gap-1.5 mb-1.5 px-2 py-1 bg-copper-500/10 border border-copper-500/20 rounded-lg">
+                    <Pin className="w-3 h-3 text-copper-500 flex-shrink-0" />
+                    <span className="text-[10px] text-copper-400 font-medium">Pinned</span>
+                    {message.pinnedBy && (
+                      <span className="text-[10px] text-zinc-500">by {message.pinnedBy.displayName}</span>
+                    )}
+                  </div>
+                )}
                 {message.content && (
                   <p className="text-xs sm:text-sm text-zinc-100 whitespace-pre-wrap break-words leading-relaxed pr-6">
                     {message.content}
@@ -531,6 +620,40 @@ function MessageBubble({
                     <Edit2 className="w-4 h-4" />
                     Edit
                   </button>
+                )}
+                {currentUserIsAdmin && (
+                  <>
+                    <div className="h-px bg-zinc-800/50 my-1" />
+                    {message.pinned ? (
+                      <button
+                        type="button"
+                        onClick={handleUnpinMessage}
+                        disabled={isPinning}
+                        className="w-full flex items-center gap-3 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800/50 transition-colors disabled:opacity-50"
+                      >
+                        {isPinning ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <PinOff className="w-4 h-4" />
+                        )}
+                        Unpin
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={handlePinMessage}
+                        disabled={isPinning}
+                        className="w-full flex items-center gap-3 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800/50 transition-colors disabled:opacity-50"
+                      >
+                        {isPinning ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Pin className="w-4 h-4" />
+                        )}
+                        Pin
+                      </button>
+                    )}
+                  </>
                 )}
                 {canDelete && (
                   <>

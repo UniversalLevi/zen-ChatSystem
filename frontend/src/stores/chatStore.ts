@@ -210,6 +210,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
       get().removeMessage(messageId);
     });
 
+    socketClient.on('message_pinned', (data: unknown) => {
+      const { message } = data as { message: Message };
+      const { currentRoom } = get();
+      if (message.chatRoomId === currentRoom?._id) {
+        get().updateMessage(message._id, {
+          pinned: true,
+          pinnedAt: message.pinnedAt,
+          pinnedBy: message.pinnedBy,
+        });
+      }
+    });
+
+    socketClient.on('message_unpinned', (data: unknown) => {
+      const { messageId } = data as { messageId: string };
+      get().updateMessage(messageId, {
+        pinned: false,
+        pinnedAt: undefined,
+        pinnedBy: undefined,
+      });
+    });
+
     socketClient.on('user_typing', (data: unknown) => {
       const { roomId, userId, displayName } = data as { roomId: string; userId: string; displayName: string };
       get().setTypingUser(roomId, userId, displayName);

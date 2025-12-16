@@ -339,3 +339,87 @@ export const removeParticipant = async (
     next(error);
   }
 };
+
+export const getPinnedMessages = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { roomId } = req.params;
+    const userId = req.user!.userId;
+    const userRole = req.user!.role;
+
+    // Check access
+    const validation = await canAccessRoom(userId, roomId, userRole);
+    if (!validation.valid) {
+      res.status(403).json({ success: false, error: validation.error, code: validation.code });
+      return;
+    }
+
+    const pinnedMessages = await ChatService.getPinnedMessages(roomId);
+
+    res.json({
+      success: true,
+      data: pinnedMessages,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const pinMessage = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { messageId } = req.params;
+    const userId = req.user!.userId;
+    const userRole = req.user!.role;
+
+    const message = await ChatService.pinMessage(messageId, userId, userRole);
+
+    // Emit socket event
+    emitToRoom(message.chatRoomId.toString(), 'message_pinned', {
+      messageId: message._id,
+      message: await message.populate([
+        { path: 'senderId', select: 'displayName role profilePicture' },
+        { path: 'pinnedBy', select: 'displayName' },
+      ]),
+    });
+
+    res.json({
+      success: true,
+      data: message,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const unpinMessage = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { messageId } = req.params;
+    const userId = req.user!.userId;
+    const userRole = req.user!.role;
+
+    const message = await ChatService.unpinMessage(messageId, userId, userRole);
+
+    // Emit socket event
+    emitToRoom(message.chatRoomId.toString(), 'message_unpinned', {
+      messageId: message._id,
+    });
+
+    res.json({
+      success: true,
+      data: message,
+    });
+  } catch (error) {
+    next(error);
+  }
+};

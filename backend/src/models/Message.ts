@@ -22,6 +22,9 @@ export interface IMessage extends Document {
   replyTo?: Types.ObjectId;
   forwardedFrom?: ForwardedFrom;
   visibility: MessageVisibility;
+  pinned: boolean;
+  pinnedAt?: Date;
+  pinnedBy?: Types.ObjectId;
   createdAt: Date;
   editedAt?: Date;
   deletedAt?: Date;
@@ -95,6 +98,17 @@ const messageSchema = new Schema<IMessage>(
         type: Boolean,
         default: true,
       },
+    },
+    pinned: {
+      type: Boolean,
+      default: false,
+    },
+    pinnedAt: {
+      type: Date,
+    },
+    pinnedBy: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
     },
     editedAt: {
       type: Date,

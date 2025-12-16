@@ -123,9 +123,109 @@ export class ChatService {
       })
       .skip((page - 1) * limit)
       .limit(limit)
-      .sort({ createdAt: -1 });
+      .sort({ pinned: -1, createdAt: -1 }); // Pinned messages first, then by date
 
     return { messages: messages.reverse(), total };
+  }
+
+  static async getPinnedMessages(roomId: string): Promise<IMessage[]> {
+    const messages = await Message.find({
+      chatRoomId: new Types.ObjectId(roomId),
+      pinned: true,
+      deletedAt: null,
+    })
+      .populate('senderId', 'displayName role profilePicture')
+      .populate('pinnedBy', 'displayName')
+      .populate({
+        path: 'replyTo',
+        select: 'content senderId',
+        populate: { path: 'senderId', select: 'displayName profilePicture' }
+      })
+      .sort({ pinnedAt: -1 }); // Most recently pinned first
+
+    return messages;
+  }
+
+  static async pinMessage(
+    messageId: string,
+    userId: string,
+    userRole: string
+  ): Promise<IMessage> {
+    // Only admins can pin messages
+    if (userRole !== 'ADMIN') {
+      throw new ForbiddenError('Only admins can pin messages', 'FORBIDDEN');
+    }
+
+    const message = await Message.findById(messageId);
+    if (!message) {
+      throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
+    }
+
+    if (message.deletedAt) {
+      throw new BadRequestError('Cannot pin deleted message', 'MESSAGE_DELETED');
+    }
+
+    // If already pinned, return
+    if (message.pinned) {
+      return message;
+    }
+
+    message.pinned = true;
+    message.pinnedAt = new Date();
+    message.pinnedBy = new Types.ObjectId(userId);
+    await message.save();
+
+    // Audit log
+    await AuditService.log({
+      adminId: userId,
+      action: 'message_pinned',
+      details: { messageId, roomId: message.chatRoomId.toString() },
+      reason: 'Admin pinned a message',
+      chatRoomId: message.chatRoomId.toString(),
+    });
+
+    return message.populate([
+      { path: 'senderId', select: 'displayName role profilePicture' },
+      { path: 'pinnedBy', select: 'displayName' },
+    ]);
+  }
+
+  static async unpinMessage(
+    messageId: string,
+    userId: string,
+    userRole: string
+  ): Promise<IMessage> {
+    // Only admins can unpin messages
+    if (userRole !== 'ADMIN') {
+      throw new ForbiddenError('Only admins can unpin messages', 'FORBIDDEN');
+    }
+
+    const message = await Message.findById(messageId);
+    if (!message) {
+      throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
+    }
+
+    if (!message.pinned) {
+      return message;
+    }
+
+    message.pinned = false;
+    message.pinnedAt = undefined;
+    message.pinnedBy = undefined;
+    await message.save();
+
+    // Audit log
+    await AuditService.log({
+      adminId: userId,
+      action: 'message_unpinned',
+      details: { messageId, roomId: message.chatRoomId.toString() },
+      reason: 'Admin unpinned a message',
+      chatRoomId: message.chatRoomId.toString(),
+    });
+
+    return message.populate([
+      { path: 'senderId', select: 'displayName role profilePicture' },
+    ]);
   }
 
   static async editMessage(

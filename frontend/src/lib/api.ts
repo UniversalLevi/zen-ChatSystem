@@ -187,6 +187,24 @@ class ApiClient {
     });
   }
 
+  async pinMessage(messageId: string) {
+    return this.request<ApiResponse<Message>>(`/chat/messages/${messageId}/pin`, {
+      method: 'POST',
+    });
+  }
+
+  async unpinMessage(messageId: string) {
+    return this.request<ApiResponse<Message>>(`/chat/messages/${messageId}/unpin`, {
+      method: 'POST',
+    });
+  }
+
+  async getPinnedMessages(roomId: string) {
+    return this.request<ApiResponse<Message[]>>(`/chat/rooms/${roomId}/pinned`, {
+      method: 'GET',
+    });
+  }
+
   async deleteMessage(messageId: string, reason: string) {
     return this.request<ApiResponse<{ messageId: string }>>(`/chat/messages/${messageId}`, {
       method: 'DELETE',

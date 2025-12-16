@@ -14,6 +14,9 @@ import {
   getPublicRoom,
   addParticipant,
   removeParticipant,
+  getPinnedMessages,
+  pinMessage,
+  unpinMessage,
 } from '../controllers/chatController';
 import { authenticate, requireAdmin } from '../middleware/auth';
 
@@ -25,6 +28,7 @@ router.use(authenticate);
 router.get('/rooms', getRooms);
 router.get('/rooms/public', getPublicRoom);
 router.get('/rooms/:roomId/messages', getRoomMessages);
+router.get('/rooms/:roomId/pinned', getPinnedMessages);
 router.post('/rooms/dm', createOrGetDM);
 // Users can delete their own DMs (not public or mentorship)
 router.delete('/rooms/:roomId/user', deleteRoomForUser);
@@ -40,5 +44,7 @@ router.post('/rooms/:roomId/monitor', requireAdmin, startMonitoring);
 router.delete('/rooms/:roomId/monitor', requireAdmin, stopMonitoring);
 router.post('/rooms/:roomId/participants', requireAdmin, addParticipant);
 router.delete('/rooms/:roomId/participants/:userId', requireAdmin, removeParticipant);
+router.post('/messages/:messageId/pin', requireAdmin, pinMessage);
+router.post('/messages/:messageId/unpin', requireAdmin, unpinMessage);
 
 export default router;

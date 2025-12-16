@@ -30,6 +30,8 @@ const auditLogSchema = new Schema<IAuditLog>(
       enum: [
         'message_deleted',
         'message_forwarded',
+        'message_pinned',
+        'message_unpinned',
         'user_muted',
         'user_banned',
         'user_timed_out',
