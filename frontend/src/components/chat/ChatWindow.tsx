@@ -6,10 +6,12 @@ import { useAuthStore } from '@/stores/authStore';
 import { MessageList, MessageListRef } from './MessageList';
 import { MessageInput } from './MessageInput';
 import { TypingIndicator } from './TypingIndicator';
-import { MessageSquare, VolumeX, Clock, Ban, ChevronDown } from 'lucide-react';
+import { MessageSquare, VolumeX, Clock, Ban, ChevronDown, Pin, PinOff, X, Image, Video, FileAudio } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Message } from '@/types';
 import { useRouter } from 'next/navigation';
+import { api } from '@/lib/api';
+import { toast } from '@/stores/toastStore';
 
 interface ChatWindowProps {
   onScrollToMessage?: (messageId: string) => void;
@@ -17,12 +19,13 @@ interface ChatWindowProps {
 
 export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWindowProps = {}) {
   const router = useRouter();
-  const { currentRoom, messages, isLoading } = useChatStore();
+  const { currentRoom, messages, isLoading, updateMessage } = useChatStore();
   const { user } = useAuthStore();
   const scrollRef = useRef<HTMLDivElement>(null);
   const messageListRef = useRef<MessageListRef>(null);
   const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
+  const [unpinningMessageId, setUnpinningMessageId] = useState<string | null>(null);
 
   // Handle scroll and show/hide scroll-to-bottom button
   const handleScroll = useCallback(() => {
@@ -159,6 +162,22 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
     parentScrollToMessage?.(messageId);
   }, [parentScrollToMessage]);
 
+  const handleUnpinMessage = useCallback(async (messageId: string, e: React.MouseEvent) => {
+    e.stopPropagation(); // Prevent scrolling to message when clicking unpin
+    if (unpinningMessageId) return;
+    
+    setUnpinningMessageId(messageId);
+    try {
+      await api.unpinMessage(messageId);
+      updateMessage(messageId, { pinned: false, pinnedAt: undefined, pinnedBy: undefined });
+      toast.success('Unpinned', 'Message has been unpinned');
+    } catch (error) {
+      toast.error('Failed to unpin', 'Could not unpin the message');
+    } finally {
+      setUnpinningMessageId(null);
+    }
+  }, [unpinningMessageId, updateMessage]);
+
   const restrictionDetails = getRestrictionDetails();
 
   if (!currentRoom) {
@@ -251,6 +270,85 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
         </div>
       )}
 
+      {/* Pinned Messages - Fixed at top */}
+      {(() => {
+        const pinnedMessages = messages.filter((m) => m.pinned).sort((a, b) => {
+          if (!a.pinnedAt || !b.pinnedAt) return 0;
+          return new Date(b.pinnedAt).getTime() - new Date(a.pinnedAt).getTime();
+        });
+        
+        if (pinnedMessages.length > 0) {
+          const isAdmin = user?.role === 'ADMIN';
+          
+          return (
+            <div className="border-b border-zinc-800/50 bg-zinc-900/30 px-4 sm:px-6 py-2 flex-shrink-0">
+              <div className="flex items-center gap-2 overflow-x-auto scrollbar-thin scrollbar-thumb-zinc-700 scrollbar-track-transparent">
+                <Pin className="w-4 h-4 text-copper-500 flex-shrink-0" />
+                <div className="flex items-center gap-2 min-w-0">
+                  {pinnedMessages.map((message) => {
+                    // Get message preview
+                    const getMessagePreview = () => {
+                      if (message.content && message.content.trim()) {
+                        return message.content.length > 50 
+                          ? message.content.substring(0, 50) + '...' 
+                          : message.content;
+                      }
+                      if (message.attachments && message.attachments.length > 0) {
+                        const attachment = message.attachments[0];
+                        if (attachment.type === 'image') return '📷 Image';
+                        if (attachment.type === 'video') return '🎥 Video';
+                        if (attachment.type === 'voice') return '🎤 Voice note';
+                        return '📎 Attachment';
+                      }
+                      return 'Empty message';
+                    };
+
+                    return (
+                      <div
+                        key={message._id}
+                        className="flex-shrink-0 relative group"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => handleScrollToMessage(message._id)}
+                          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800/50 hover:bg-zinc-800 border border-zinc-700/50 hover:border-copper-500/50 transition-colors max-w-[200px] sm:max-w-[300px]"
+                        >
+                          <div className="flex-1 min-w-0 text-left">
+                            <p className="text-xs text-zinc-400 truncate">
+                              {message.senderId?.displayName || 'Unknown'}
+                            </p>
+                            <p className="text-xs text-zinc-300 truncate mt-0.5">
+                              {getMessagePreview()}
+                            </p>
+                          </div>
+                          <Pin className="w-3 h-3 text-copper-500/70 flex-shrink-0" />
+                        </button>
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            onClick={(e) => handleUnpinMessage(message._id, e)}
+                            disabled={unpinningMessageId === message._id}
+                            className="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-red-500/80 hover:bg-red-500 border border-red-400/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity z-10"
+                            title="Unpin message"
+                          >
+                            {unpinningMessageId === message._id ? (
+                              <div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                            ) : (
+                              <X className="w-3 h-3 text-white" />
+                            )}
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          );
+        }
+        return null;
+      })()}
+
       {/* Messages Area */}
       <div 
         ref={scrollRef} 
@@ -278,7 +376,7 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
         ) : (
           <MessageList
             ref={messageListRef}
-            messages={messages}
+            messages={messages.filter((m) => !m.pinned)}
             currentUserId={user?._id || ''}
             onReply={handleReply}
             onScrollToMessage={handleScrollToMessage}

@@ -41,20 +41,17 @@ export const MessageList = forwardRef<MessageListRef, MessageListProps>(
       },
     }));
 
-    // Separate pinned and regular messages, sort pinned by pinnedAt
-    const pinnedMessages = messages
-      .filter((m) => m.pinned)
-      .sort((a, b) => {
-        if (!a.pinnedAt || !b.pinnedAt) return 0;
-        return new Date(b.pinnedAt).getTime() - new Date(a.pinnedAt).getTime();
-      });
-    const regularMessages = messages.filter((m) => !m.pinned);
+    // Filter out pinned messages (they're shown in fixed header)
+    // Sort regular messages by createdAt (oldest first for display)
+    const sortedMessages = [...messages].sort((a, b) => {
+      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+    });
 
-    // Group regular messages by date
+    // Group messages by date
     const groupedMessages: { date: string; messages: Message[] }[] = [];
     let currentDate = '';
 
-    regularMessages.forEach((message) => {
+    sortedMessages.forEach((message) => {
       const messageDate = new Date(message.createdAt);
       const dateKey = format(messageDate, 'yyyy-MM-dd');
       
@@ -84,45 +81,6 @@ export const MessageList = forwardRef<MessageListRef, MessageListProps>(
 
     return (
       <div className="space-y-6">
-        {/* Pinned Messages Section */}
-        {pinnedMessages.length > 0 && (
-          <div className="mb-6">
-            <div className="flex items-center gap-2 mb-3 px-2">
-              <Pin className="w-4 h-4 text-copper-500" />
-              <span className="text-xs font-medium text-copper-400">Pinned Messages</span>
-            </div>
-            <div className="space-y-1">
-              {pinnedMessages.map((message) => {
-                const isOwn = message.senderId?._id === currentUserId;
-                const isSystem = message.messageType === 'system';
-                if (isSystem) {
-                  return <SystemMessage key={message._id} message={message} />;
-                }
-                return (
-                  <div
-                    key={message._id}
-                    ref={(el) => {
-                      if (el) messageRefs.current.set(message._id, el);
-                    }}
-                  >
-                    <MessageBubble
-                      message={message}
-                      isOwn={isOwn}
-                      showAvatar={true}
-                      isGrouped={false}
-                      isHighlighted={highlightedMessageId === message._id}
-                      onReply={onReply}
-                      onReplyClick={handleReplyClick}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-            <div className="h-px bg-zinc-800/50 my-4" />
-          </div>
-        )}
-
-        {/* Regular Messages */}
         {groupedMessages.map((group) => (
           <div key={group.date}>
             {/* Date separator */}
