@@ -158,7 +158,32 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
   }, []);
 
   const handleScrollToMessage = useCallback((messageId: string) => {
+    // First, scroll the message into view using the MessageList ref
     messageListRef.current?.scrollToMessage(messageId);
+    
+    // Also scroll the container to ensure the message is visible
+    // Wait a bit for the scrollIntoView to complete, then adjust if needed
+    setTimeout(() => {
+      const element = messageListRef.current?.getMessageElement?.(messageId);
+      if (element && scrollRef.current) {
+        const containerRect = scrollRef.current.getBoundingClientRect();
+        const elementRect = element.getBoundingClientRect();
+        
+        // Check if element is visible in container
+        if (elementRect.top < containerRect.top || elementRect.bottom > containerRect.bottom) {
+          const scrollTop = scrollRef.current.scrollTop;
+          const elementTop = element.offsetTop;
+          const containerHeight = scrollRef.current.clientHeight;
+          
+          // Scroll to center the message in the container
+          scrollRef.current.scrollTo({
+            top: elementTop - containerHeight / 2 + element.offsetHeight / 2,
+            behavior: 'smooth',
+          });
+        }
+      }
+    }, 100);
+    
     parentScrollToMessage?.(messageId);
   }, [parentScrollToMessage]);
 
@@ -376,7 +401,7 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
         ) : (
           <MessageList
             ref={messageListRef}
-            messages={messages.filter((m) => !m.pinned)}
+            messages={messages}
             currentUserId={user?._id || ''}
             onReply={handleReply}
             onScrollToMessage={handleScrollToMessage}

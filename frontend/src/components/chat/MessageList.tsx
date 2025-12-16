@@ -23,6 +23,7 @@ interface MessageListProps {
 
 export interface MessageListRef {
   scrollToMessage: (messageId: string) => void;
+  getMessageElement: (messageId: string) => HTMLDivElement | undefined;
 }
 
 export const MessageList = forwardRef<MessageListRef, MessageListProps>(
@@ -39,11 +40,17 @@ export const MessageList = forwardRef<MessageListRef, MessageListProps>(
           setTimeout(() => setHighlightedMessageId(null), 2000);
         }
       },
+      getMessageElement: (messageId: string) => {
+        return messageRefs.current.get(messageId);
+      },
     }));
 
-    // Filter out pinned messages (they're shown in fixed header)
-    // Sort regular messages by createdAt (oldest first for display)
+    // Sort messages by createdAt (oldest first for display)
+    // Pinned messages appear in both the fixed header and in the chat
     const sortedMessages = [...messages].sort((a, b) => {
+      // Pinned messages first, then by date
+      if (a.pinned && !b.pinned) return -1;
+      if (!a.pinned && b.pinned) return 1;
       return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
     });
 
