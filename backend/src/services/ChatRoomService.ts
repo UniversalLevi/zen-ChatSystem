@@ -254,6 +254,15 @@ export class ChatRoomService {
     return rooms;
   }
 
+  static async getAllRoomsForAdmin(): Promise<IChatRoom[]> {
+    // Get all rooms for admin monitoring (including DMs)
+    const rooms = await ChatRoom.find({})
+      .populate('participants', 'displayName role profilePicture')
+      .sort({ lastMessageAt: -1 });
+
+    return rooms;
+  }
+
   static async lockRoom(
     roomId: string,
     reason: string,

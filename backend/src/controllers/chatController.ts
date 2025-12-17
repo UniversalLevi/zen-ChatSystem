@@ -12,7 +12,12 @@ export const getRooms = async (
 ): Promise<void> => {
   try {
     const userId = req.user!.userId;
-    const rooms = await ChatRoomService.getUserRooms(userId);
+    const userRole = req.user!.role;
+    
+    // Admins can get all rooms for monitoring, regular users get their rooms
+    const rooms = userRole === 'ADMIN' && req.query.all === 'true'
+      ? await ChatRoomService.getAllRoomsForAdmin()
+      : await ChatRoomService.getUserRooms(userId);
 
     res.json({
       success: true,

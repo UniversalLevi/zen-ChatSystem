@@ -352,6 +352,10 @@ class ApiClient {
     return this.request<ApiResponse<ChatRoom[]>>('/chat/rooms');
   }
 
+  async getAllChatRoomsForAdmin() {
+    return this.request<ApiResponse<ChatRoom[]>>('/chat/rooms?all=true');
+  }
+
   async getMessages(roomId: string, page = 1) {
     return this.request<PaginatedResponse<Message>>(`/chat/rooms/${roomId}/messages?page=${page}`);
   }

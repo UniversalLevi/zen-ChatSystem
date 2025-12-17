@@ -55,7 +55,8 @@ export default function AdminMonitorPage() {
   const loadRooms = async () => {
     setLoading(true);
     try {
-      const response = await api.getChatRooms();
+      // Use admin endpoint to get all rooms including DMs
+      const response = await api.getAllChatRoomsForAdmin();
       setRooms(response.data || []);
     } catch (error) {
       console.error('Failed to load rooms:', error);
@@ -83,27 +84,41 @@ export default function AdminMonitorPage() {
   }, [isAuthenticated, user]);
 
   useEffect(() => {
-    if (selectedRoom) {
+    if (selectedRoom && accessToken) {
       loadMessages(selectedRoom._id);
       
       // Connect socket for live updates
-      if (accessToken && isMonitoring) {
-        socketClient.connect(accessToken);
-        socketClient.joinRoom(selectedRoom._id);
-        
-        socketClient.onNewMessage((message) => {
-          if (message.chatRoomId === selectedRoom._id) {
-            setMessages(prev => [...prev, message]);
-          }
-        });
-      }
-    }
-    
-    return () => {
+      socketClient.connect(accessToken);
+      socketClient.joinRoom(selectedRoom._id);
+      
+      const messageHandler = (message: MessageType) => {
+        if (message.chatRoomId === selectedRoom._id) {
+          setMessages(prev => {
+            // Prevent duplicates
+            if (prev.some(m => m._id === message._id)) {
+              return prev;
+            }
+            return [...prev, message];
+          });
+        }
+      };
+      
+      socketClient.onNewMessage(messageHandler);
+      
+      // Start monitoring if enabled
       if (isMonitoring) {
-        socketClient.disconnect();
+        socketClient.startMonitoring(selectedRoom._id, true);
       }
-    };
+      
+      return () => {
+        if (isMonitoring) {
+          socketClient.stopMonitoring(selectedRoom._id);
+        }
+        // Note: We don't disconnect the socket here as it might be used elsewhere
+        // Just remove the message handler
+        socketClient.onNewMessage(() => {});
+      };
+    }
   }, [selectedRoom, accessToken, isMonitoring]);
 
   const getRoomIcon = (type: string) => {
@@ -182,10 +197,16 @@ export default function AdminMonitorPage() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="text-sm font-medium truncate">
-                        {room.name || (room.type === 'public' ? 'Public Chat' : room.roomKey.split(':').pop()?.replace(/-\d+$/, ''))}
+                        {room.name || 
+                         (room.type === 'public' ? 'Public Chat' : 
+                          room.type === 'user_dm' ? 'User DM' :
+                          room.type === 'admin_dm' ? 'Admin DM' :
+                          room.type === 'mentorship' ? 'Mentorship' :
+                          room.type === 'admin_internal' ? 'Admin Internal' :
+                          room.roomKey.split(':').pop()?.replace(/-\d+$/, ''))}
                       </div>
                       <div className="text-xs text-zinc-600 truncate">
-                        {room.type}
+                        {room.type} • {room.participants?.length || 0} participants
                       </div>
                     </div>
                     {room.isMonitored && (
@@ -222,17 +243,36 @@ export default function AdminMonitorPage() {
                   </div>
                   <div>
                     <h3 className="font-semibold text-zinc-100">
-                      {selectedRoom.type === 'public' ? 'Public Chat' : selectedRoom.roomKey}
+                      {selectedRoom.name || 
+                       (selectedRoom.type === 'public' ? 'Public Chat' : 
+                        selectedRoom.type === 'user_dm' ? 'User DM' :
+                        selectedRoom.type === 'admin_dm' ? 'Admin DM' :
+                        selectedRoom.type === 'mentorship' ? 'Mentorship' :
+                        selectedRoom.type === 'admin_internal' ? 'Admin Internal' :
+                        selectedRoom.roomKey)}
                     </h3>
                     <p className="text-xs text-zinc-500">
-                      {selectedRoom.participants?.length || 0} participants
+                      {selectedRoom.type} • {selectedRoom.participants?.length || 0} participants
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => setIsMonitoring(!isMonitoring)}
+                    onClick={async () => {
+                      if (!selectedRoom || !accessToken) return;
+                      
+                      if (!isMonitoring) {
+                        // Start monitoring
+                        socketClient.connect(accessToken);
+                        socketClient.startMonitoring(selectedRoom._id, true);
+                        setIsMonitoring(true);
+                      } else {
+                        // Stop monitoring
+                        socketClient.stopMonitoring(selectedRoom._id);
+                        setIsMonitoring(false);
+                      }
+                    }}
                     className={clsx(
                       'flex items-center gap-2 px-4 py-2 rounded-lg transition-all',
                       isMonitoring

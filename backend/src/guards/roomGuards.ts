@@ -93,7 +93,8 @@ export async function canMonitorRoom(
 
     const room = await ChatRoomService.getById(roomId);
 
-    // Cannot monitor admin internal chat
+    // Admins can monitor all room types including DMs
+    // Only restriction: cannot monitor admin_internal chat (privacy)
     if (room.type === 'admin_internal') {
       return reject('CANNOT_MONITOR_ADMIN_CHAT');
     }
