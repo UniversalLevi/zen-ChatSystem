@@ -29,101 +29,103 @@ const consoleFormat = winston.format.combine(
   })
 );
 
-// Readable format for production console (similar to other apps)
-const readableFormat = winston.format.combine(
-  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
-  winston.format.printf((info) => {
-    const { timestamp, level, message, type, userId, roomId, messageId, action, ...meta } = info as any;
-    
-    // Helper to get readable user identifier
-    const getUserName = () => {
-      if (meta.userDisplayName) return meta.userDisplayName;
-      if (meta.username) return `@${meta.username}`;
-      if (meta.userEmail) return meta.userEmail;
-      return userId ? userId.substring(0, 8) + '...' : 'unknown';
-    };
-    
-    // Helper to get readable room identifier
-    const getRoomName = () => {
-      if (meta.roomName) return `"${meta.roomName}"`;
-      if (meta.roomType === 'public') return 'Public Chat';
-      if (meta.roomType === 'admin_internal') return 'Admin Internal';
-      if (meta.roomType === 'mentorship') return 'Mentorship Session';
-      if (meta.roomType === 'user_dm') return 'User DM';
-      if (meta.roomType === 'admin_dm') return 'Admin DM';
-      return roomId ? roomId.substring(0, 8) + '...' : 'unknown';
-    };
-    
-    // Build a readable message
-    let msg = message;
-    
-    // Add context based on type
-    if (type === 'socket_event' && action) {
-      if (action === 'connection') {
-        msg = `User connected: ${getUserName()}`;
-        if (meta.role) msg += ` (${meta.role})`;
-      } else if (action === 'disconnection') {
-        msg = `User disconnected: ${getUserName()}`;
-      } else {
-        msg = `${action}: ${getUserName()}`;
-      }
-    } else if (type === 'message' && action) {
-      msg = `Message ${action}`;
-      if (meta.contentPreview) {
-        msg += ` "${meta.contentPreview.substring(0, 50)}${meta.contentPreview.length > 50 ? '...' : ''}"`;
-      }
-      msg += ` by ${getUserName()}`;
-      msg += ` in ${getRoomName()}`;
-    } else if (type === 'room' && action) {
-      msg = `Room ${action}: ${getRoomName()}`;
-      if (userId) msg += ` by ${getUserName()}`;
-    } else if (type === 'user_action' && action) {
-      msg = `User ${action.replace(/_/g, ' ')}: ${getUserName()}`;
-      if (meta.roomName) msg += ` in ${getRoomName()}`;
-    } else if (type === 'dm' && action) {
-      msg = `DM ${action}`;
-      if (meta.targetUserName) msg += ` with ${meta.targetUserName}`;
-      if (userId) msg += ` by ${getUserName()}`;
-      if (meta.contentPreview) {
-        msg += ` "${meta.contentPreview.substring(0, 50)}${meta.contentPreview.length > 50 ? '...' : ''}"`;
-      }
-    } else if (type === 'admin_action' && action) {
-      msg = `Admin ${action.replace(/_/g, ' ')}: ${getUserName()}`;
-      if (meta.targetDisplayName) {
-        msg += ` on ${meta.targetDisplayName}`;
-      } else if (meta.targetId) {
-        msg += ` on ${meta.targetId.substring(0, 8)}...`;
-      }
-      if (meta.roomName) msg += ` in ${meta.roomName}`;
-      if (meta.reason) msg += ` (${meta.reason})`;
-    } else if (type === 'auth' && action) {
-      msg = `Auth ${action}: ${getUserName()}`;
-      if (meta.ip) msg += ` from ${meta.ip}`;
-    } else if (type === 'upload' && action) {
-      msg = `Upload ${action}: ${meta.filename || meta.originalName || 'unknown'}`;
-      if (userId) msg += ` by ${getUserName()}`;
-      if (meta.type) msg += ` (${meta.type})`;
-    } else if (type === 'email' && action) {
-      msg = `Email ${action}: ${meta.recipient || 'unknown'}`;
-      if (meta.type) msg += ` (${meta.type})`;
-      if (meta.senderName) msg += ` from ${meta.senderName}`;
-    } else if (type === 'database' && action) {
-      msg = `Database ${action}: ${meta.collection || 'unknown'}`;
+// Simple one-line format for production console (like other apps)
+// Format: MESSAGE (no timestamp, PM2 adds it)
+const readableFormat = winston.format.printf((info) => {
+  const { level, message, type, userId, roomId, messageId, action, ...meta } = info as any;
+  
+  // HTTP requests are already formatted
+  if (type === 'http') {
+    return message;
+  }
+  
+  // Helper to get readable user identifier
+  const getUserName = () => {
+    if (meta.userDisplayName) return meta.userDisplayName;
+    if (meta.username) return `@${meta.username}`;
+    if (meta.userEmail) return meta.userEmail;
+    return userId ? userId.substring(0, 8) + '...' : 'unknown';
+  };
+  
+  // Helper to get readable room identifier
+  const getRoomName = () => {
+    if (meta.roomName) return meta.roomName;
+    if (meta.roomType === 'public') return 'Public Chat';
+    if (meta.roomType === 'admin_internal') return 'Admin Internal';
+    if (meta.roomType === 'mentorship') return 'Mentorship Session';
+    if (meta.roomType === 'user_dm') return 'User DM';
+    if (meta.roomType === 'admin_dm') return 'Admin DM';
+    return roomId ? roomId.substring(0, 8) + '...' : 'unknown';
+  };
+  
+  // Build a simple one-line message
+  let msg = '';
+  
+  // Add context based on type
+  if (type === 'socket_event' && action) {
+    if (action === 'connection') {
+      msg = `Socket: ${getUserName()} connected`;
+      if (meta.role) msg += ` (${meta.role})`;
+    } else if (action === 'disconnection') {
+      msg = `Socket: ${getUserName()} disconnected`;
+    } else {
+      msg = `Socket: ${action} by ${getUserName()}`;
     }
-    
-    // Add error details if present
-    if (level === 'error' && meta.error) {
-      const error = meta.error;
-      if (error && typeof error === 'object' && 'message' in error) {
-        msg += ` - ${(error as { message: string }).message}`;
-      } else if (typeof error === 'string') {
-        msg += ` - ${error}`;
-      }
+  } else if (type === 'message' && action) {
+    msg = `Message ${action} by ${getUserName()} in ${getRoomName()}`;
+    if (meta.contentPreview) {
+      msg += ` "${meta.contentPreview.substring(0, 40)}${meta.contentPreview.length > 40 ? '...' : ''}"`;
     }
-    
-    return msg;
-  })
-);
+  } else if (type === 'room' && action) {
+    msg = `Room ${action}: ${getRoomName()}`;
+    if (userId) msg += ` by ${getUserName()}`;
+  } else if (type === 'user_action' && action) {
+    msg = `User ${action.replace(/_/g, ' ')}: ${getUserName()}`;
+    if (meta.roomName) msg += ` in ${getRoomName()}`;
+  } else if (type === 'dm' && action) {
+    msg = `DM ${action} by ${getUserName()}`;
+    if (meta.targetUserName) msg += ` to ${meta.targetUserName}`;
+    if (meta.contentPreview) {
+      msg += ` "${meta.contentPreview.substring(0, 40)}${meta.contentPreview.length > 40 ? '...' : ''}"`;
+    }
+  } else if (type === 'admin_action' && action) {
+    msg = `Admin ${action.replace(/_/g, ' ')}: ${getUserName()}`;
+    if (meta.targetDisplayName) {
+      msg += ` on ${meta.targetDisplayName}`;
+    } else if (meta.targetId) {
+      msg += ` on ${meta.targetId.substring(0, 8)}...`;
+    }
+    if (meta.roomName) msg += ` in ${meta.roomName}`;
+    if (meta.reason) msg += ` (${meta.reason})`;
+  } else if (type === 'auth' && action) {
+    msg = `Auth ${action}: ${getUserName()}`;
+    if (meta.ip) msg += ` from ${meta.ip}`;
+  } else if (type === 'upload' && action) {
+    msg = `Upload ${action}: ${meta.filename || meta.originalName || 'unknown'}`;
+    if (userId) msg += ` by ${getUserName()}`;
+    if (meta.type) msg += ` (${meta.type})`;
+  } else if (type === 'email' && action) {
+    msg = `Email ${action} to ${meta.recipient || 'unknown'}`;
+    if (meta.senderName) msg += ` from ${meta.senderName}`;
+  } else if (type === 'database' && action) {
+    msg = `Database ${action}: ${meta.collection || 'unknown'}`;
+  } else {
+    // Default: just use the message
+    msg = message;
+  }
+  
+  // Add error details if present
+  if (level === 'error' && meta.error) {
+    const error = meta.error;
+    if (error && typeof error === 'object' && 'message' in error) {
+      msg += ` - ${(error as { message: string }).message}`;
+    } else if (typeof error === 'string') {
+      msg += ` - ${error}`;
+    }
+  }
+  
+  return msg;
+});
 
 // Create logger instance
 const logger = winston.createLogger({
@@ -148,22 +150,13 @@ const logger = winston.createLogger({
 });
 
 // Add console transport
-if (process.env.NODE_ENV !== 'production') {
-  // Development: colorized, readable format
-  logger.add(
-    new winston.transports.Console({
-      format: consoleFormat,
-    })
-  );
-} else {
-  // Production: readable format for console (PM2 logs), JSON for files
-  logger.add(
-    new winston.transports.Console({
-      format: readableFormat,
-      level: 'info', // Only show info and above in production console
-    })
-  );
-}
+// Always use simple one-line format (PM2 adds timestamps)
+logger.add(
+  new winston.transports.Console({
+    format: readableFormat,
+    level: process.env.NODE_ENV === 'production' ? 'info' : 'debug',
+  })
+);
 
 // Helper functions for structured logging
 export const log = {
@@ -279,6 +272,14 @@ export const log = {
       action,
       userId,
       fileInfo,
+      ...meta,
+    });
+  },
+
+  // HTTP request logs
+  http: (message: string, meta?: Record<string, unknown>) => {
+    logger.info(message, {
+      type: 'http',
       ...meta,
     });
   },

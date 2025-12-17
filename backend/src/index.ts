@@ -9,6 +9,7 @@ import { initializeSocket } from './socket';
 import routes from './routes';
 import { errorHandler } from './middleware/errorHandler';
 import { apiRateLimiter } from './middleware/rateLimit';
+import { requestLogger } from './middleware/requestLogger';
 import { UploadService } from './services/UploadService';
 import { log } from './utils/logger';
 
@@ -27,6 +28,9 @@ app.use(cors({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
+
+// Request logging (must be before routes)
+app.use(requestLogger);
 
 // Rate limiting
 app.use('/api', apiRateLimiter);
@@ -54,11 +58,7 @@ const startServer = async () => {
 
     // Start server
     httpServer.listen(config.port, () => {
-      log.info(`Server started successfully`, {
-        port: config.port,
-        environment: config.nodeEnv,
-        nodeVersion: process.version,
-      });
+      log.info(`Server started on port ${config.port} (${config.nodeEnv})`);
     });
   } catch (error) {
     log.error('Failed to start server', error);
