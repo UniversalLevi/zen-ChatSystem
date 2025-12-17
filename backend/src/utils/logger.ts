@@ -29,6 +29,64 @@ const consoleFormat = winston.format.combine(
   })
 );
 
+// Readable format for production console (similar to other apps)
+const readableFormat = winston.format.combine(
+  winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
+  winston.format.printf((info) => {
+    const { timestamp, level, message, type, userId, roomId, messageId, action, ...meta } = info as any;
+    
+    // Build a readable message
+    let msg = message;
+    
+    // Add context based on type
+    if (type === 'socket_event' && action) {
+      if (action === 'connection') {
+        msg = `User connected: ${userId || 'unknown'}`;
+        if (meta.role) msg += ` (${meta.role})`;
+      } else if (action === 'disconnection') {
+        msg = `User disconnected: ${userId || 'unknown'}`;
+      } else {
+        msg = `${action}: ${userId || 'unknown'}`;
+      }
+    } else if (type === 'message' && action) {
+      msg = `Message ${action}: ${messageId || 'unknown'}`;
+      if (userId) msg += ` by ${userId}`;
+      if (roomId) msg += ` in room ${roomId}`;
+    } else if (type === 'room' && action) {
+      msg = `Room ${action}: ${roomId || 'unknown'}`;
+      if (userId) msg += ` by ${userId}`;
+    } else if (type === 'dm' && action) {
+      msg = `DM ${action}: ${meta.conversationId || 'unknown'}`;
+      if (userId) msg += ` by ${userId}`;
+    } else if (type === 'admin_action' && action) {
+      msg = `Admin ${action}: ${userId || 'unknown'}`;
+      if (meta.targetId) msg += ` on ${meta.targetId}`;
+    } else if (type === 'auth' && action) {
+      msg = `Auth ${action}: ${userId || meta.email || 'unknown'}`;
+    } else if (type === 'upload' && action) {
+      msg = `Upload ${action}: ${meta.filename || 'unknown'}`;
+      if (userId) msg += ` by ${userId}`;
+    } else if (type === 'email' && action) {
+      msg = `Email ${action}: ${meta.recipient || 'unknown'}`;
+      if (meta.type) msg += ` (${meta.type})`;
+    } else if (type === 'database' && action) {
+      msg = `Database ${action}: ${meta.collection || 'unknown'}`;
+    }
+    
+    // Add error details if present
+    if (level === 'error' && meta.error) {
+      const error = meta.error;
+      if (error && typeof error === 'object' && 'message' in error) {
+        msg += ` - ${(error as { message: string }).message}`;
+      } else if (typeof error === 'string') {
+        msg += ` - ${error}`;
+      }
+    }
+    
+    return msg;
+  })
+);
+
 // Create logger instance
 const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || 'info',
@@ -51,18 +109,20 @@ const logger = winston.createLogger({
   ],
 });
 
-// Add console transport in development
+// Add console transport
 if (process.env.NODE_ENV !== 'production') {
+  // Development: colorized, readable format
   logger.add(
     new winston.transports.Console({
       format: consoleFormat,
     })
   );
 } else {
-  // In production, also log to console but in JSON format
+  // Production: readable format for console (PM2 logs), JSON for files
   logger.add(
     new winston.transports.Console({
-      format: logFormat,
+      format: readableFormat,
+      level: 'info', // Only show info and above in production console
     })
   );
 }
