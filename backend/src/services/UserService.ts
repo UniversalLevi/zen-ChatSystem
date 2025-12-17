@@ -256,5 +256,34 @@ export class UserService {
   static async findByUsername(username: string): Promise<IUser | null> {
     return User.findOne({ username: username.toLowerCase() });
   }
+
+  /**
+   * Find user by username, displayName, or email (for users without username)
+   * This allows DM creation for old users who haven't set up their username
+   */
+  static async findByUsernameOrDisplayName(identifier: string): Promise<IUser | null> {
+    const lowerIdentifier = identifier.toLowerCase().trim();
+    
+    // First try username (exact match)
+    let user = await User.findOne({ username: lowerIdentifier });
+    if (user) return user;
+    
+    // Try displayName (case-insensitive partial match)
+    user = await User.findOne({ 
+      displayName: { $regex: new RegExp(`^${lowerIdentifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }
+    });
+    if (user) return user;
+    
+    // Try email (exact match)
+    user = await User.findOne({ email: lowerIdentifier });
+    if (user) return user;
+    
+    // Try displayName partial match (contains)
+    user = await User.findOne({ 
+      displayName: { $regex: new RegExp(lowerIdentifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }
+    });
+    
+    return user;
+  }
 }
 

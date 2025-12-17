@@ -146,9 +146,14 @@ export class ChatRoomService {
 
     if (!room) {
       // Fetch both users to get their display names
+      // Use displayName as fallback if username is not available
       const user1 = await UserService.getById(sortedIds[0]);
       const user2 = await UserService.getById(sortedIds[1]);
-      const roomName = `${user1.displayName} and ${user2.displayName} DM`;
+      
+      // Use displayName for room name (always available, unlike username)
+      const user1Name = user1.displayName || user1.email?.split('@')[0] || 'User';
+      const user2Name = user2.displayName || user2.email?.split('@')[0] || 'User';
+      const roomName = `${user1Name} and ${user2Name} DM`;
 
       room = await ChatRoom.create({
         type: 'user_dm',
@@ -168,7 +173,12 @@ export class ChatRoomService {
       // Update existing room if it doesn't have a name
       const user1 = await UserService.getById(sortedIds[0]);
       const user2 = await UserService.getById(sortedIds[1]);
-      const roomName = `${user1.displayName} and ${user2.displayName} DM`;
+      
+      // Use displayName for room name (always available, unlike username)
+      const user1Name = user1.displayName || user1.email?.split('@')[0] || 'User';
+      const user2Name = user2.displayName || user2.email?.split('@')[0] || 'User';
+      const roomName = `${user1Name} and ${user2Name} DM`;
+      
       room.name = roomName;
       await room.save();
     }
@@ -186,9 +196,14 @@ export class ChatRoomService {
 
     if (!room) {
       // Fetch both users to get their display names
+      // Use displayName as fallback if username is not available
       const admin = await UserService.getById(adminId);
       const user = await UserService.getById(userId);
-      const roomName = `${admin.displayName} and ${user.displayName} DM`;
+      
+      // Use displayName for room name (always available, unlike username)
+      const adminName = admin.displayName || admin.email?.split('@')[0] || 'Admin';
+      const userName = user.displayName || user.email?.split('@')[0] || 'User';
+      const roomName = `${adminName} and ${userName} DM`;
 
       room = await ChatRoom.create({
         type: 'admin_dm',
@@ -208,7 +223,12 @@ export class ChatRoomService {
       // Update existing room if it doesn't have a name
       const admin = await UserService.getById(adminId);
       const user = await UserService.getById(userId);
-      const roomName = `${admin.displayName} and ${user.displayName} DM`;
+      
+      // Use displayName for room name (always available, unlike username)
+      const adminName = admin.displayName || admin.email?.split('@')[0] || 'Admin';
+      const userName = user.displayName || user.email?.split('@')[0] || 'User';
+      const roomName = `${adminName} and ${userName} DM`;
+      
       room.name = roomName;
       await room.save();
     }

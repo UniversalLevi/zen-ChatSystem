@@ -38,22 +38,36 @@ export const createConversation = async (
 ): Promise<void> => {
   try {
     const userId = req.user!.userId;
-    const { username } = req.body;
+    const { username, targetUserId } = req.body;
 
-    if (!username) {
+    let targetUser;
+
+    // Accept either username or targetUserId
+    if (targetUserId) {
+      // Direct userId lookup (preferred for users without username)
+      try {
+        targetUser = await UserService.getById(targetUserId);
+      } catch {
+        res.status(404).json({
+          success: false,
+          error: 'User not found',
+        });
+        return;
+      }
+    } else if (username) {
+      // Find user by username, displayName, or email (fallback)
+      targetUser = await UserService.findByUsernameOrDisplayName(username);
+      if (!targetUser) {
+        res.status(404).json({
+          success: false,
+          error: 'User not found',
+        });
+        return;
+      }
+    } else {
       res.status(400).json({
         success: false,
-        error: 'Username is required',
-      });
-      return;
-    }
-
-    // Find user by username
-    const targetUser = await UserService.findByUsername(username);
-    if (!targetUser) {
-      res.status(404).json({
-        success: false,
-        error: 'User not found',
+        error: 'Either username or targetUserId is required',
       });
       return;
     }

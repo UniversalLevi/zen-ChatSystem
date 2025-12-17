@@ -310,10 +310,14 @@ class ApiClient {
     return this.request<ApiResponse<any[]>>('/dm/conversations');
   }
 
-  async createDMConversation(username: string) {
+  async createDMConversation(usernameOrUserId: string, useUserId = false) {
+    const body = useUserId 
+      ? { targetUserId: usernameOrUserId }
+      : { username: usernameOrUserId };
+    
     return this.request<ApiResponse<any>>('/dm/conversations', {
       method: 'POST',
-      body: JSON.stringify({ username }),
+      body: JSON.stringify(body),
     });
   }
 
