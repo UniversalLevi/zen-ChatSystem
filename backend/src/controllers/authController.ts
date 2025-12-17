@@ -9,17 +9,17 @@ export const register = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const { email, password, displayName, phone } = req.body;
+    const { email, password, displayName, phone, username } = req.body;
 
-    if (!email || !password || !displayName || !phone) {
+    if (!email || !password || !displayName || !phone || !username) {
       res.status(400).json({
         success: false,
-        error: 'Email, password, display name, and phone number are required',
+        error: 'Email, password, display name, phone number, and username are required',
       });
       return;
     }
 
-    const { user, tokens } = await AuthService.register(email, password, displayName, phone);
+    const { user, tokens } = await AuthService.register(email, password, displayName, phone, username);
 
     log.auth('register', user._id.toString(), {
       email,

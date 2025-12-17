@@ -10,6 +10,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const { register, isLoading, error, clearError } = useAuthStore();
   const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
@@ -43,9 +44,20 @@ export default function RegisterPage() {
       return;
     }
 
+    if (!username || username.trim().length < 3) {
+      setValidationError('Username is required (minimum 3 characters)');
+      return;
+    }
+
+    // Validate username format
+    if (!/^[a-z0-9_]+$/.test(username.toLowerCase())) {
+      setValidationError('Username can only contain lowercase letters, numbers, and underscores');
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      await register(email, password, displayName, phone);
+      await register(email, password, displayName, phone, username.trim().toLowerCase());
       router.push('/chat');
     } catch {
       // Error handled by store
@@ -145,6 +157,33 @@ export default function RegisterPage() {
                     maxLength={50}
                   />
                 </div>
+              </div>
+
+              <div>
+                <label htmlFor="username" className="block text-sm font-medium text-zinc-400 mb-2">
+                  Username <span className="text-red-400">*</span>
+                </label>
+                <div className="relative">
+                  <User className="input-icon" />
+                  <input
+                    id="username"
+                    name="username"
+                    type="text"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => {
+                      const value = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+                      setUsername(value);
+                      clearError();
+                    }}
+                    className="input-field input-with-icon"
+                    placeholder="johndoe"
+                    required
+                    minLength={3}
+                    maxLength={30}
+                  />
+                </div>
+                <p className="text-xs text-zinc-600 mt-1">3-30 characters, lowercase letters, numbers, and underscores only</p>
               </div>
 
               <div>

@@ -133,10 +133,10 @@ class ApiClient {
   }
 
   // Auth
-  async register(email: string, password: string, displayName: string, phone: string) {
+  async register(email: string, password: string, displayName: string, phone: string, username: string) {
     const response = await this.request<ApiResponse<{ user: User; tokens: AuthTokens }>>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ email, password, displayName, phone }),
+      body: JSON.stringify({ email, password, displayName, phone, username }),
     });
     if (response.data) {
       this.setTokens(response.data.tokens);

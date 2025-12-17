@@ -13,12 +13,29 @@ export class AuthService {
     email: string,
     password: string,
     displayName: string,
-    phone: string
+    phone: string,
+    username: string
   ): Promise<{ user: IUser; tokens: { accessToken: string; refreshToken: string } }> {
     // Check if user exists
     const existingUser = await User.findOne({ email: email.toLowerCase() });
     if (existingUser) {
       throw new ConflictError('Email already registered', 'EMAIL_EXISTS');
+    }
+
+    // Validate username
+    if (!username || username.trim().length < 3) {
+      throw new BadRequestError('Username is required (minimum 3 characters)', 'USERNAME_REQUIRED');
+    }
+
+    // Validate username format
+    if (!/^[a-z0-9_]+$/.test(username.toLowerCase())) {
+      throw new BadRequestError('Username can only contain lowercase letters, numbers, and underscores', 'INVALID_USERNAME_FORMAT');
+    }
+
+    // Check if username is already taken
+    const existingUsername = await User.findOne({ username: username.toLowerCase().trim() });
+    if (existingUsername) {
+      throw new ConflictError('Username already taken', 'USERNAME_EXISTS');
     }
 
     // Validate password
@@ -38,6 +55,7 @@ export class AuthService {
     const user = await User.create({
       email: email.toLowerCase(),
       displayName,
+      username: username.toLowerCase().trim(),
       phone: phone.trim(),
       passwordHash,
       role: 'USER',

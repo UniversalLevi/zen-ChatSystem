@@ -85,9 +85,9 @@ export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propR
       const newAttachments: Attachment[] = [];
       
       for (const file of Array.from(files)) {
-        // Check file type - only allow images and videos
-        if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
-          toast.error('Invalid file type', `${file.name} is not an image or video`);
+        // Check file type - allow images, videos, and audio (for voice notes)
+        if (!file.type.startsWith('image/') && !file.type.startsWith('video/') && !file.type.startsWith('audio/')) {
+          toast.error('Invalid file type', `${file.name} is not an image, video, or audio file`);
           continue;
         }
         

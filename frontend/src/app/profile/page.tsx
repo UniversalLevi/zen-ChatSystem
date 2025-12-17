@@ -48,7 +48,8 @@ export default function ProfilePage() {
       setUsername(user.username || '');
       setBio(user.bio || '');
       setPhone(user.phone || '');
-      setProfilePicture(user.profilePicture || '');
+      // Convert relative URL to full URL for display
+      setProfilePicture(user.profilePicture ? getAttachmentUrl(user.profilePicture) : '');
       setWordCount((user.bio || '').split(/\s+/).filter(w => w.length > 0).length);
     }
   }, [user]);
@@ -275,14 +276,14 @@ export default function ProfilePage() {
                         throw new Error('Upload failed - no URL returned');
                       }
 
-                      // Get the full URL for the uploaded image
-                      const imageUrl = getAttachmentUrl(uploadResponse.data.url);
+                      // Use the relative URL from the backend (not the full URL)
+                      const relativeUrl = uploadResponse.data.url;
 
-                      // Update profile picture
-                      await api.updateProfilePicture(imageUrl);
+                      // Update profile picture with relative URL
+                      await api.updateProfilePicture(relativeUrl);
                       
-                      // Update local state
-                      setProfilePicture(imageUrl);
+                      // Update local state with full URL for display
+                      setProfilePicture(getAttachmentUrl(relativeUrl));
                       
                       // Refresh user data
                       await checkAuth();
