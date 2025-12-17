@@ -74,10 +74,13 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
+      const connectionTime = (socket.handshake as any).time;
+      const duration = connectionTime ? Date.now() - connectionTime : undefined;
+      
       log.socketEvent('disconnection', userId, {
         socketId: socket.id,
         reason,
-        duration: Date.now() - (socket.handshake.time || Date.now()),
+        ...(duration !== undefined && { duration }),
       });
     });
 
