@@ -67,8 +67,9 @@ export class ChatRoomService {
   ): Promise<IChatRoom> {
     const roomKey = `${type}:${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`;
 
-    // For mentorship rooms, add the creator as a participant
-    const participants = creatorId && type === 'mentorship' 
+    // Add creator as participant for non-public rooms (mentorship, admin_internal)
+    // Public rooms don't need participants since they're accessible to all
+    const participants = creatorId && (type === 'mentorship' || type === 'admin_internal')
       ? [new Types.ObjectId(creatorId)] 
       : [];
 

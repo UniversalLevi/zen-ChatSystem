@@ -138,6 +138,15 @@ export const createRoom = async (
 
     const room = await ChatRoomService.createRoom(type, name, description, adminId);
 
+    // Emit socket event to notify clients of new room
+    const { getIO } = await import('../socket');
+    const io = getIO();
+    if (io) {
+      // Populate room data before emitting
+      const populatedRoom = await ChatRoomService.getById(room._id.toString());
+      io.emit('room_created', { room: populatedRoom });
+    }
+
     await AuditService.log({
       adminId,
       action: 'create_room',

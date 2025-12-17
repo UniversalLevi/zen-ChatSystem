@@ -6,6 +6,7 @@ import { X, User, Mail, Phone, MessageSquare } from 'lucide-react';
 import { clsx } from 'clsx';
 import { Loader2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
+import { getAttachmentUrl } from '@/lib/utils';
 
 interface UserProfileModalProps {
   userId: string;
@@ -64,7 +65,7 @@ export function UserProfileModal({ userId, isOpen, onClose, onStartDM }: UserPro
             <div className="flex flex-col items-center mb-6">
               {profile.profilePicture ? (
                 <img
-                  src={profile.profilePicture}
+                  src={getAttachmentUrl(profile.profilePicture)}
                   alt={profile.displayName}
                   className="w-20 h-20 rounded-full object-cover border-2 border-copper-500/50 mb-4"
                 />

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
@@ -71,9 +71,13 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
     setExpandedSections(prev => ({ ...prev, [section]: !prev[section] }));
   };
 
-  const handleRoomCreated = (room: ChatRoom) => {
-    loadRooms();
-    setCurrentRoom(room);
+  const handleRoomCreated = async (room: ChatRoom) => {
+    // Refresh rooms list to ensure new room appears
+    await loadRooms();
+    // Find the room in the updated list (in case it was populated differently)
+    const updatedRooms = useChatStore.getState().rooms;
+    const foundRoom = updatedRooms.find(r => r._id === room._id) || room;
+    setCurrentRoom(foundRoom);
     setShowCreateModal(false);
   };
 

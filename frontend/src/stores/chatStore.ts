@@ -262,5 +262,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const { code, message } = data as { code: string; message: string };
       console.error(`Socket error: ${code} - ${message}`);
     });
+
+    // Listen for room creation/updates to refresh room list
+    socketClient.on('room_created', async () => {
+      // Refresh rooms when a new room is created
+      await get().loadRooms();
+    });
+
+    socketClient.on('room_updated', async () => {
+      // Refresh rooms when a room is updated
+      await get().loadRooms();
+    });
   },
 }));

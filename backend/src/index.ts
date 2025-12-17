@@ -3,6 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { createServer } from 'http';
 import path from 'path';
+import fs from 'fs';
 import { config } from './config';
 import { connectDatabase } from './config/database';
 import { initializeSocket } from './socket';
@@ -38,8 +39,91 @@ app.use('/api', apiRateLimiter);
 // Ensure upload directories exist
 UploadService.ensureUploadDirectories();
 
-// Static file serving for uploads
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
+// Log upload directory status
+const uploadsDir = path.join(process.cwd(), 'uploads');
+if (fs.existsSync(uploadsDir)) {
+  const imagesDir = path.join(uploadsDir, 'images');
+  const videosDir = path.join(uploadsDir, 'videos');
+  const voiceDir = path.join(uploadsDir, 'voice');
+  log.info('Upload directories initialized', {
+    baseDir: uploadsDir,
+    imagesExists: fs.existsSync(imagesDir),
+    videosExists: fs.existsSync(videosDir),
+    voiceExists: fs.existsSync(voiceDir),
+  });
+} else {
+  log.warn('Uploads directory does not exist', { path: uploadsDir });
+}
+
+// Static file serving for uploads (primary method)
+app.use('/uploads', express.static(path.join(process.cwd(), 'uploads'), {
+  setHeaders: (res, filePath) => {
+    // Set proper content-type headers
+    if (filePath.endsWith('.webm') || filePath.endsWith('.mp3') || filePath.endsWith('.wav') || filePath.endsWith('.ogg')) {
+      res.setHeader('Content-Type', 'audio/webm');
+    } else if (filePath.endsWith('.mp4') || filePath.endsWith('.webm')) {
+      res.setHeader('Content-Type', 'video/mp4');
+    } else if (filePath.endsWith('.jpeg') || filePath.endsWith('.jpg')) {
+      res.setHeader('Content-Type', 'image/jpeg');
+    } else if (filePath.endsWith('.png')) {
+      res.setHeader('Content-Type', 'image/png');
+    } else if (filePath.endsWith('.gif')) {
+      res.setHeader('Content-Type', 'image/gif');
+    }
+    // Enable CORS for uploads
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  }
+}));
+
+// Fallback route handler for uploads (in case static middleware doesn't work behind reverse proxy)
+app.get('/uploads/:type/:filename', (req, res, next) => {
+  const { type, filename } = req.params;
+  
+  // Validate type
+  if (!['images', 'videos', 'voice'].includes(type)) {
+    return res.status(400).json({ success: false, error: 'Invalid upload type' });
+  }
+  
+  const filePath = path.join(process.cwd(), 'uploads', type, filename);
+  
+  // Check if file exists
+  if (!fs.existsSync(filePath)) {
+    log.upload('not_found', 'anonymous', { type, filename, filePath });
+    return res.status(404).json({ success: false, error: 'File not found' });
+  }
+  
+  // Determine content type
+  let contentType = 'application/octet-stream';
+  if (type === 'images') {
+    if (filename.endsWith('.jpeg') || filename.endsWith('.jpg')) contentType = 'image/jpeg';
+    else if (filename.endsWith('.png')) contentType = 'image/png';
+    else if (filename.endsWith('.gif')) contentType = 'image/gif';
+    else if (filename.endsWith('.webp')) contentType = 'image/webp';
+  } else if (type === 'videos') {
+    if (filename.endsWith('.mp4')) contentType = 'video/mp4';
+    else if (filename.endsWith('.webm')) contentType = 'video/webm';
+    else if (filename.endsWith('.mov')) contentType = 'video/quicktime';
+  } else if (type === 'voice') {
+    if (filename.endsWith('.webm')) contentType = 'audio/webm';
+    else if (filename.endsWith('.mp3')) contentType = 'audio/mpeg';
+    else if (filename.endsWith('.wav')) contentType = 'audio/wav';
+    else if (filename.endsWith('.ogg')) contentType = 'audio/ogg';
+  }
+  
+  // Set headers
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Cache-Control', 'public, max-age=31536000'); // Cache for 1 year
+  
+  // Send file
+  res.sendFile(filePath, (err) => {
+    if (err) {
+      log.upload('serve_error', 'anonymous', { type, filename, error: err.message });
+      next(err);
+    }
+  });
+});
 
 // Routes
 app.use('/api', routes);
