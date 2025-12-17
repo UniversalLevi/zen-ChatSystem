@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { AuthService } from '../services/AuthService';
 import { AuthenticatedRequest } from '../types';
+import { log } from '../utils/logger';
 
 export const register = async (
   req: Request,
@@ -19,6 +20,12 @@ export const register = async (
     }
 
     const { user, tokens } = await AuthService.register(email, password, displayName, phone);
+
+    log.auth('register', user._id.toString(), {
+      email,
+      displayName,
+      hasPhone: !!phone,
+    });
 
     res.status(201).json({
       success: true,
@@ -60,6 +67,12 @@ export const login = async (
     }
 
     const { user, tokens } = await AuthService.login(email, password);
+
+    log.auth('login', user._id.toString(), {
+      email,
+      role: user.role,
+      ip: req.ip,
+    });
 
     res.json({
       success: true,
@@ -111,6 +124,7 @@ export const logout = async (
   try {
     if (req.user) {
       await AuthService.logout(req.user.userId);
+      log.auth('logout', req.user.userId);
     }
 
     res.json({

@@ -3,6 +3,7 @@ import { AuthenticatedSocket } from '../../middleware/socketAuth';
 import { ChatRoomService, ChatService, ModerationService, SystemMessageService } from '../../services';
 import { canMonitorRoom } from '../../guards/roomGuards';
 import { emitToRoom, emitToUser } from '../index';
+import { log } from '../../utils/logger';
 
 export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): void => {
   const { userId, role } = socket.user;
@@ -30,6 +31,8 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
 
       socket.emit('monitoring_started', { roomId, silent });
 
+      log.adminAction('start_monitoring', userId, roomId, { silent });
+
       // If not silent, notify the room
       if (!silent) {
         const room = await ChatRoomService.getById(roomId);
@@ -41,7 +44,7 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
         );
       }
     } catch (error) {
-      console.error('Error starting monitoring:', error);
+      log.error('Failed to start monitoring', error, { userId, roomId });
       socket.emit('error', { code: 'MONITOR_ERROR', message: 'Failed to start monitoring' });
     }
   });
@@ -53,8 +56,9 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
       
       socket.leave(`monitor:${roomId}`);
       socket.emit('monitoring_stopped', { roomId });
+      log.adminAction('stop_monitoring', userId, roomId);
     } catch (error) {
-      console.error('Error stopping monitoring:', error);
+      log.error('Failed to stop monitoring', error, { userId, roomId });
     }
   });
 
@@ -77,8 +81,12 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
         count: forwardedMessages.length,
         targetRoomId,
       });
+      log.adminAction('forward_messages', userId, undefined, {
+        messageCount: messageIds.length,
+        targetRoomId,
+      });
     } catch (error) {
-      console.error('Error forwarding messages:', error);
+      log.error('Failed to forward messages', error, { userId, messageIds, targetRoomId });
       socket.emit('error', { code: 'FORWARD_ERROR', message: 'Failed to forward messages' });
     }
   });
@@ -92,8 +100,12 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
       io.to(message.chatRoomId.toString()).emit('message_deleted', { messageId });
 
       socket.emit('message_deleted_success', { messageId });
+      log.adminAction('delete_message', userId, messageId, {
+        roomId: message.chatRoomId.toString(),
+        reason,
+      });
     } catch (error) {
-      console.error('Error deleting message:', error);
+      log.error('Failed to delete message', error, { userId, messageId });
       socket.emit('error', { code: 'DELETE_ERROR', message: 'Failed to delete message' });
     }
   });
@@ -126,8 +138,9 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
       }
 
       socket.emit('user_muted_success', { targetUserId });
+      log.adminAction('mute_user', userId, targetUserId, { reason, roomId });
     } catch (error) {
-      console.error('Error muting user:', error);
+      log.error('Failed to mute user', error, { userId, targetUserId, roomId });
       socket.emit('error', { code: 'MUTE_ERROR', message: 'Failed to mute user' });
     }
   });
@@ -150,8 +163,9 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
       );
 
       socket.emit('room_locked_success', { roomId });
+      log.adminAction('lock_room', userId, roomId, { reason });
     } catch (error) {
-      console.error('Error locking room:', error);
+      log.error('Failed to lock room', error, { userId, roomId });
       socket.emit('error', { code: 'LOCK_ERROR', message: 'Failed to lock room' });
     }
   });
@@ -163,8 +177,9 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
 
       io.to(roomId).emit('room_unlocked', { roomId });
       socket.emit('room_unlocked_success', { roomId });
+      log.adminAction('unlock_room', userId, roomId);
     } catch (error) {
-      console.error('Error unlocking room:', error);
+      log.error('Failed to unlock room', error, { userId, roomId });
       socket.emit('error', { code: 'UNLOCK_ERROR', message: 'Failed to unlock room' });
     }
   });

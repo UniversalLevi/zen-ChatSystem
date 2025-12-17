@@ -3,6 +3,7 @@ import { ChatRoomService, ChatService, AuditService } from '../services';
 import { AuthenticatedRequest } from '../types';
 import { canAccessRoom, canCreateDM } from '../guards/roomGuards';
 import { emitToRoom } from '../socket';
+import { log } from '../utils/logger';
 
 export const getRooms = async (
   req: AuthenticatedRequest,
@@ -88,6 +89,11 @@ export const createOrGetDM = async (
       room = await ChatRoomService.getOrCreateUserDM(userId, targetUserId);
     }
 
+    log.room('dm_created', room._id.toString(), userId, {
+      targetUserId,
+      roomType: room.type,
+    });
+
     res.json({
       success: true,
       data: room,
@@ -125,6 +131,12 @@ export const createRoom = async (
       reason: 'Created new chat room',
     });
 
+    log.adminAction('create_room', adminId, room._id.toString(), {
+      type,
+      name,
+      hasDescription: !!description,
+    });
+
     res.json({
       success: true,
       data: room,
@@ -145,6 +157,8 @@ export const deleteRoom = async (
 
     await ChatRoomService.deleteRoom(roomId, adminId);
 
+    log.adminAction('delete_room', adminId, roomId);
+
     res.json({
       success: true,
       data: { success: true },
@@ -164,6 +178,8 @@ export const deleteRoomForUser = async (
     const userId = req.user!.userId;
 
     await ChatRoomService.deleteRoomForUser(roomId, userId);
+
+    log.userAction('delete_room_for_user', userId, { roomId });
 
     res.json({
       success: true,
@@ -191,6 +207,11 @@ export const deleteMessage = async (
     // Emit real-time update to all users in the room
     emitToRoom(message.chatRoomId.toString(), 'message_deleted', { messageId: id });
 
+    log.message('deleted', id, userId, message.chatRoomId.toString(), {
+      reason: reason || 'Deleted',
+      deletedByAdmin: userRole === 'ADMIN',
+    });
+
     res.json({
       success: true,
       data: { messageId: message._id },
@@ -212,6 +233,8 @@ export const lockRoom = async (
 
     const room = await ChatRoomService.lockRoom(roomId, reason || 'Locked by admin', adminId);
 
+    log.adminAction('lock_room', adminId, roomId, { reason: reason || 'Locked by admin' });
+
     res.json({
       success: true,
       data: room,
@@ -231,6 +254,8 @@ export const unlockRoom = async (
     const adminId = req.user!.userId;
 
     const room = await ChatRoomService.unlockRoom(roomId, adminId);
+
+    log.adminAction('unlock_room', adminId, roomId);
 
     res.json({
       success: true,
@@ -380,6 +405,8 @@ export const pinMessage = async (
 
     const message = await ChatService.pinMessage(messageId, userId, userRole);
 
+    log.message('pinned', messageId, userId, message.chatRoomId.toString());
+
     // Emit socket event
     emitToRoom(message.chatRoomId.toString(), 'message_pinned', {
       messageId: message._id,
@@ -409,6 +436,8 @@ export const unpinMessage = async (
     const userRole = req.user!.role;
 
     const message = await ChatService.unpinMessage(messageId, userId, userRole);
+
+    log.message('unpinned', messageId, userId, message.chatRoomId.toString());
 
     // Emit socket event
     emitToRoom(message.chatRoomId.toString(), 'message_unpinned', {

@@ -75,9 +75,7 @@ tmp/
 temp/
 *.tmp
 
-
-
-
-
-
+# Uploads
+backend/uploads/
+frontend/public/uploads/
 

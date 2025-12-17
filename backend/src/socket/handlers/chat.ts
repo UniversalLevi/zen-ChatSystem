@@ -4,6 +4,7 @@ import { ChatService, ChatRoomService, MentorshipService, UserService } from '..
 import { EmailService } from '../../services/EmailService';
 import { canSendMessage, canJoinRoom, canEditMessage } from '../../guards/messageGuards';
 import { emitToRoom } from '../index';
+import { log } from '../../utils/logger';
 
 export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void => {
   const { userId, role } = socket.user;
@@ -28,8 +29,9 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
       }
 
       socket.emit('joined_room', { roomId });
+      log.room('joined', roomId, userId, { roomType: room.type });
     } catch (error) {
-      console.error('Error joining room:', error);
+      log.error('Failed to join room', error, { userId, roomId });
       socket.emit('error', { code: 'JOIN_ERROR', message: 'Failed to join room' });
     }
   });
@@ -46,8 +48,9 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
       }
 
       socket.emit('left_room', { roomId });
+      log.room('left', roomId, userId);
     } catch (error) {
-      console.error('Error leaving room:', error);
+      log.error('Failed to leave room', error, { userId, roomId });
     }
   });
 
@@ -91,6 +94,15 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
       // Emit to room
       io.to(roomId).emit('new_message', populatedMessage);
       
+      log.message('sent', message._id.toString(), userId, roomId, {
+        roomType: room.type,
+        hasContent: !!content,
+        hasAttachments: !!(attachments && attachments.length > 0),
+        attachmentCount: attachments?.length || 0,
+        isFirstMessage,
+        replyTo: replyTo || undefined,
+      });
+      
       // Send email notification only for the first message
       if (isFirstMessage) {
         const sender = await UserService.getById(userId);
@@ -120,9 +132,13 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
                   messagePreview: content?.substring(0, 100) || 'Sent an attachment',
                 }
               );
-            } catch (error) {
-              console.error('Failed to send mentorship email notification:', error);
-            }
+              } catch (error) {
+                log.error('Failed to send mentorship email notification', error, {
+                  userId,
+                  recipientId: otherParticipantId,
+                  sessionId: session._id.toString(),
+                });
+              }
           }
         }
         
@@ -166,7 +182,11 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
                   );
                 }
               } catch (error) {
-                console.error('Failed to send DM email notification:', error);
+                log.error('Failed to send DM email notification', error, {
+                  userId,
+                  recipientId: otherParticipantId,
+                  roomType: room.type,
+                });
               }
             }
           }
@@ -225,7 +245,7 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
         displayName: user.displayName,
       });
     } catch (error) {
-      console.error('Error with typing indicator:', error);
+      log.error('Typing indicator error', error, { userId, roomId });
     }
   });
 

@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { config } from '../config';
+import { log } from '../utils/logger';
 
 interface EmailConfig {
   host: string;
@@ -45,7 +46,7 @@ export class EmailService {
     roomType: string = 'Direct Message'
   ): Promise<void> {
     if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-      console.warn('SMTP not configured, skipping email notification');
+      log.warn('SMTP not configured, skipping email notification', { to, type: 'admin_dm' });
       return;
     }
 
@@ -112,8 +113,14 @@ export class EmailService {
         subject: `New Direct Message from ${senderInfo.displayName} (Admin)`,
         html,
       });
+      log.email('sent', to, {
+        type: 'admin_dm',
+        senderName: senderInfo.displayName,
+        senderRole: senderInfo.role,
+        roomType,
+      });
     } catch (error) {
-      console.error('Failed to send admin DM notification email:', error);
+      log.error('Failed to send admin DM notification email', error, { to, senderInfo });
       throw error;
     }
   }
@@ -131,7 +138,7 @@ export class EmailService {
     }
   ): Promise<void> {
     if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-      console.warn('SMTP not configured, skipping email notification');
+      log.warn('SMTP not configured, skipping email notification', { to, type: 'mentorship' });
       return;
     }
 
@@ -201,8 +208,13 @@ export class EmailService {
         subject: `New message in mentorship session from ${senderInfo.displayName}`,
         html,
       });
+      log.email('sent', to, {
+        type: 'mentorship',
+        senderName: senderInfo.displayName,
+        sessionId: sessionDetails.sessionId,
+      });
     } catch (error) {
-      console.error('Failed to send mentorship notification email:', error);
+      log.error('Failed to send mentorship notification email', error, { to, sessionDetails });
       throw error;
     }
   }
@@ -218,7 +230,7 @@ export class EmailService {
     roomType: string = 'Direct Message'
   ): Promise<void> {
     if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
-      console.warn('SMTP not configured, skipping email notification');
+      log.warn('SMTP not configured, skipping email notification', { to, type: 'user_dm' });
       return;
     }
 
@@ -284,8 +296,13 @@ export class EmailService {
         subject: `New direct message from ${senderInfo.displayName}`,
         html,
       });
+      log.email('sent', to, {
+        type: 'user_dm',
+        senderName: senderInfo.displayName,
+        roomType,
+      });
     } catch (error) {
-      console.error('Failed to send user DM notification email:', error);
+      log.error('Failed to send user DM notification email', error, { to, senderInfo });
       throw error;
     }
   }

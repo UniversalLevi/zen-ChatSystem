@@ -6,6 +6,7 @@ import { setupChatHandlers } from './handlers/chat';
 import { setupAdminHandlers } from './handlers/admin';
 import { setupDMHandlers } from './handlers/dm';
 import { ChatRoomService } from '../services';
+import { log } from '../utils/logger';
 
 let io: Server;
 
@@ -25,14 +26,20 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     const authSocket = socket as AuthenticatedSocket;
     const { userId, role } = authSocket.user;
 
-    console.log(`User connected: ${userId} (${role})`);
+    log.socketEvent('connection', userId, {
+      socketId: socket.id,
+      role,
+      ip: socket.handshake.address,
+      userAgent: socket.handshake.headers['user-agent'],
+    });
 
     // Auto-join public room
     try {
       const publicRoom = await ChatRoomService.getOrCreatePublicRoom();
       socket.join(publicRoom._id.toString());
+      log.room('auto_joined', publicRoom._id.toString(), userId, { roomType: 'public' });
     } catch (error) {
-      console.error('Error joining public room:', error);
+      log.error('Failed to auto-join public room', error, { userId });
     }
 
     // Join user's personal notification room
@@ -43,8 +50,9 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
       const { DMService } = await import('../services/DMService');
       const unreadCount = await DMService.getUnreadCount(userId);
       socket.emit('notification:unread_count', { count: unreadCount });
+      log.dm('unread_count_sent', '', userId, { unreadCount });
     } catch (error) {
-      console.error('Error getting unread count:', error);
+      log.error('Failed to get unread count', error, { userId });
     }
 
     // If admin, join admin room
@@ -53,8 +61,9 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
         const adminRoom = await ChatRoomService.getOrCreateAdminInternalRoom();
         socket.join(adminRoom._id.toString());
         socket.join('admin:notifications');
+        log.room('admin_joined', adminRoom._id.toString(), userId, { roomType: 'admin_internal' });
       } catch (error) {
-        console.error('Error joining admin room:', error);
+        log.error('Failed to join admin room', error, { userId });
       }
     }
 
@@ -64,13 +73,17 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     setupDMHandlers(io, authSocket);
 
     // Handle disconnection
-    socket.on('disconnect', () => {
-      console.log(`User disconnected: ${userId}`);
+    socket.on('disconnect', (reason) => {
+      log.socketEvent('disconnection', userId, {
+        socketId: socket.id,
+        reason,
+        duration: Date.now() - (socket.handshake.time || Date.now()),
+      });
     });
 
     // Handle errors
     socket.on('error', (error) => {
-      console.error(`Socket error for user ${userId}:`, error);
+      log.error('Socket error', error, { userId, socketId: socket.id });
       socket.emit('error', { code: 'SOCKET_ERROR', message: 'An error occurred' });
     });
   });

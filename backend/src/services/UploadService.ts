@@ -6,6 +6,7 @@ export type { UploadType };
 import { NotFoundError, BadRequestError, ForbiddenError } from '../utils/errors';
 import path from 'path';
 import fs from 'fs';
+import { log } from '../utils/logger';
 
 export class UploadService {
   private static readonly MAX_FILE_SIZE = 100 * 1024 * 1024; // 100MB
@@ -56,6 +57,15 @@ export class UploadService {
       url,
     });
 
+    log.upload('created', userId, {
+      uploadId: upload._id.toString(),
+      filename,
+      originalName,
+      type,
+      size,
+      mimetype,
+    });
+
     return upload;
   }
 
@@ -83,6 +93,13 @@ export class UploadService {
 
     // Delete from database
     await Upload.findByIdAndDelete(uploadId);
+    
+    log.upload('deleted', userId, {
+      uploadId,
+      filename: upload.filename,
+      type: upload.type,
+      deletedByAdmin: isAdmin,
+    });
   }
 
   static async getUserUploads(userId: string, page: number = 1, limit: number = 20): Promise<{ uploads: IUpload[]; total: number }> {

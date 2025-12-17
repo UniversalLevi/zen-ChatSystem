@@ -10,6 +10,7 @@ import routes from './routes';
 import { errorHandler } from './middleware/errorHandler';
 import { apiRateLimiter } from './middleware/rateLimit';
 import { UploadService } from './services/UploadService';
+import { log } from './utils/logger';
 
 const app = express();
 const httpServer = createServer(app);
@@ -53,11 +54,14 @@ const startServer = async () => {
 
     // Start server
     httpServer.listen(config.port, () => {
-      console.log(`Server running on port ${config.port}`);
-      console.log(`Environment: ${config.nodeEnv}`);
+      log.info(`Server started successfully`, {
+        port: config.port,
+        environment: config.nodeEnv,
+        nodeVersion: process.version,
+      });
     });
   } catch (error) {
-    console.error('Failed to start server:', error);
+    log.error('Failed to start server', error);
     process.exit(1);
   }
 };

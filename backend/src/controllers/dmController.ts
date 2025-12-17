@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from 'express';
 import { DMService } from '../services/DMService';
 import { UserService } from '../services/UserService';
 import { AuthenticatedRequest } from '../types';
+import { log } from '../utils/logger';
 
 export const getConversations = async (
   req: AuthenticatedRequest,
@@ -69,6 +70,11 @@ export const createConversation = async (
 
     const populated = await conversation.populate('participants', 'displayName username profilePicture');
 
+    log.dm('conversation_created', conversation._id.toString(), userId, {
+      targetUserId: targetUser._id.toString(),
+      targetUsername: username,
+    });
+
     res.status(201).json({
       success: true,
       data: populated,
@@ -120,6 +126,12 @@ export const sendMessage = async (
 
     const populated = await message.populate('senderId', 'displayName username profilePicture role');
 
+    log.dm('message_sent_via_api', id, userId, {
+      messageId: message._id.toString(),
+      hasContent: !!content,
+      hasAttachments: !!(attachments && attachments.length > 0),
+    });
+
     res.status(201).json({
       success: true,
       data: populated,
@@ -139,6 +151,8 @@ export const markAsRead = async (
     const userId = req.user!.userId;
 
     await DMService.markAsRead(id, userId);
+
+    log.dm('marked_as_read', id, userId);
 
     res.json({
       success: true,
@@ -169,6 +183,10 @@ export const editMessage = async (
 
     const message = await DMService.editMessage(id, userId, content);
 
+    log.dm('message_edited', message.conversationId.toString(), userId, {
+      messageId: id,
+    });
+
     res.json({
       success: true,
       data: message,
@@ -187,7 +205,17 @@ export const deleteMessage = async (
     const { id } = req.params;
     const userId = req.user!.userId;
 
+    // Get message before deleting to log conversationId
+    const { DirectMessage } = await import('../models');
+    const messageBeforeDelete = await DirectMessage.findById(id);
+    
     await DMService.deleteMessage(id, userId);
+
+    if (messageBeforeDelete) {
+      log.dm('message_deleted', messageBeforeDelete.conversationId.toString(), userId, {
+        messageId: id,
+      });
+    }
 
     res.json({
       success: true,

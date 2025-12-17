@@ -1,21 +1,24 @@
 import mongoose from 'mongoose';
 import { config } from './index';
+import { log } from '../utils/logger';
 
 export const connectDatabase = async (): Promise<void> => {
   try {
     await mongoose.connect(config.mongodb.uri);
-    console.log('MongoDB connected successfully');
+    log.database('connected', 'mongodb', {
+      uri: config.mongodb.uri.replace(/\/\/.*@/, '//***:***@'), // Hide credentials
+    });
   } catch (error) {
-    console.error('MongoDB connection error:', error);
+    log.error('MongoDB connection failed', error);
     process.exit(1);
   }
 };
 
 mongoose.connection.on('disconnected', () => {
-  console.warn('MongoDB disconnected');
+  log.warn('MongoDB disconnected');
 });
 
 mongoose.connection.on('error', (err) => {
-  console.error('MongoDB error:', err);
+  log.error('MongoDB connection error', err);
 });
 

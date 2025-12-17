@@ -2,6 +2,7 @@ import { DMService } from '../../services/DMService';
 import { UserService } from '../../services/UserService';
 import { EmailService } from '../../services/EmailService';
 import { AuthenticatedSocket } from '../../middleware/socketAuth';
+import { log } from '../../utils/logger';
 
 export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
   const { userId, role } = socket.user;
@@ -19,7 +20,9 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
       // Emit unread count update
       const unreadCount = await DMService.getUnreadCount(userId);
       socket.emit('notification:unread_count', { count: unreadCount });
+      log.dm('joined', conversationId, userId);
     } catch (error) {
+      log.error('Failed to join DM conversation', error, { userId, conversationId });
       socket.emit('error', { code: 'JOIN_ERROR', message: 'Failed to join conversation' });
     }
   });
@@ -27,6 +30,7 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
   // Leave conversation room
   socket.on('dm:leave', ({ conversationId }) => {
     socket.leave(`dm:${conversationId}`);
+    log.dm('left', conversationId, userId);
   });
 
   // Send DM
@@ -52,6 +56,14 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
       
       // Emit to conversation room
       io.to(`dm:${conversationId}`).emit('dm:new_message', populated);
+      
+      log.dm('message_sent', conversationId, userId, {
+        messageId: message._id.toString(),
+        hasContent: !!content,
+        hasAttachments: !!(attachments && attachments.length > 0),
+        isFirstMessage,
+        recipientId: otherParticipant?.toString(),
+      });
       
       // Emit notification to other participant
       if (otherParticipant) {
@@ -90,7 +102,12 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
                 );
               }
             } catch (error) {
-              console.error('Failed to send email notification:', error);
+              log.error('Failed to send DM email notification', error, {
+                userId,
+                recipientId: otherParticipant.toString(),
+                conversationId,
+                isFirstMessage,
+              });
             }
           }
         }
@@ -119,7 +136,7 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
       // Update unread count for sender
       socket.emit('notification:unread_count', { count: await DMService.getUnreadCount(userId) });
     } catch (error) {
-      console.error('Error sending DM:', error);
+      log.error('Failed to send DM', error, { userId, conversationId });
       socket.emit('error', { code: 'SEND_ERROR', message: 'Failed to send message' });
     }
   });

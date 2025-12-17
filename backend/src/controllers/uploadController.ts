@@ -5,6 +5,7 @@ import path from 'path';
 import { UploadService, UploadType } from '../services/UploadService';
 import { AuthenticatedRequest } from '../types';
 import { BadRequestError } from '../utils/errors';
+import { log } from '../utils/logger';
 
 // Configure multer storage
 const storage = multer.diskStorage({
