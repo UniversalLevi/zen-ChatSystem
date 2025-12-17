@@ -29,7 +29,24 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
       }
 
       socket.emit('joined_room', { roomId });
-      log.room('joined', roomId, userId, { roomType: room.type });
+      
+      // Fetch user info for logging
+      let userDisplayName = userId;
+      let username: string | undefined;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+        username = user.username;
+      } catch (error) {
+        // Continue with userId if fetch fails
+      }
+      
+      log.room('joined', roomId, userId, { 
+        roomType: room.type,
+        roomName: room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type),
+        userDisplayName,
+        username,
+      });
     } catch (error) {
       log.error('Failed to join room', error, { userId, roomId });
       socket.emit('error', { code: 'JOIN_ERROR', message: 'Failed to join room' });
@@ -48,7 +65,26 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
       }
 
       socket.emit('left_room', { roomId });
-      log.room('left', roomId, userId);
+      
+      // Fetch user and room info for logging
+      let userDisplayName = userId;
+      let username: string | undefined;
+      let roomName = roomId;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+        username = user.username;
+        roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+      } catch (error) {
+        // Continue with IDs if fetch fails
+      }
+      
+      log.room('left', roomId, userId, {
+        roomType: room.type,
+        roomName,
+        userDisplayName,
+        username,
+      });
     } catch (error) {
       log.error('Failed to leave room', error, { userId, roomId });
     }
@@ -94,13 +130,30 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
       // Emit to room
       io.to(roomId).emit('new_message', populatedMessage);
       
+      // Fetch user and room info for logging
+      let userDisplayName = userId;
+      let username: string | undefined;
+      let roomName = roomId;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+        username = user.username;
+        roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+      } catch (error) {
+        // Continue with IDs if fetch fails
+      }
+      
       log.message('sent', message._id.toString(), userId, roomId, {
         roomType: room.type,
+        roomName,
         hasContent: !!content,
         hasAttachments: !!(attachments && attachments.length > 0),
         attachmentCount: attachments?.length || 0,
         isFirstMessage,
         replyTo: replyTo || undefined,
+        userDisplayName,
+        username,
+        contentPreview: content?.substring(0, 100),
       });
       
       // Send email notification only for the first message

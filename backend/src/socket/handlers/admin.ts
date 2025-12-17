@@ -1,6 +1,6 @@
 import { Server } from 'socket.io';
 import { AuthenticatedSocket } from '../../middleware/socketAuth';
-import { ChatRoomService, ChatService, ModerationService, SystemMessageService } from '../../services';
+import { ChatRoomService, ChatService, ModerationService, SystemMessageService, UserService } from '../../services';
 import { canMonitorRoom } from '../../guards/roomGuards';
 import { emitToRoom, emitToUser } from '../index';
 import { log } from '../../utils/logger';
@@ -31,7 +31,23 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
 
       socket.emit('monitoring_started', { roomId, silent });
 
-      log.adminAction('start_monitoring', userId, roomId, { silent });
+      // Fetch user and room info for logging
+      let userDisplayName = userId;
+      let roomName = roomId;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+        const room = await ChatRoomService.getById(roomId);
+        roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+      } catch (error) {
+        // Continue with IDs if fetch fails
+      }
+
+      log.adminAction('start_monitoring', userId, roomId, { 
+        silent,
+        userDisplayName,
+        roomName,
+      });
 
       // If not silent, notify the room
       if (!silent) {
@@ -81,9 +97,23 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
         count: forwardedMessages.length,
         targetRoomId,
       });
+      // Fetch user and room info for logging
+      let userDisplayName = userId;
+      let targetRoomName = targetRoomId;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+        const room = await ChatRoomService.getById(targetRoomId);
+        targetRoomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+      } catch (error) {
+        // Continue with IDs if fetch fails
+      }
+
       log.adminAction('forward_messages', userId, undefined, {
         messageCount: messageIds.length,
         targetRoomId,
+        targetRoomName,
+        userDisplayName,
       });
     } catch (error) {
       log.error('Failed to forward messages', error, { userId, messageIds, targetRoomId });
@@ -138,7 +168,25 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
       }
 
       socket.emit('user_muted_success', { targetUserId });
-      log.adminAction('mute_user', userId, targetUserId, { reason, roomId });
+      
+      // Fetch user info for logging
+      let userDisplayName = userId;
+      let targetDisplayName = targetUserId;
+      try {
+        const admin = await UserService.getById(userId);
+        userDisplayName = admin.displayName;
+        const target = await UserService.getById(targetUserId);
+        targetDisplayName = target.displayName;
+      } catch (error) {
+        // Continue with IDs if fetch fails
+      }
+      
+      log.adminAction('mute_user', userId, targetUserId, { 
+        reason, 
+        roomId,
+        userDisplayName,
+        targetDisplayName,
+      });
     } catch (error) {
       log.error('Failed to mute user', error, { userId, targetUserId, roomId });
       socket.emit('error', { code: 'MUTE_ERROR', message: 'Failed to mute user' });
@@ -177,7 +225,23 @@ export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): voi
 
       io.to(roomId).emit('room_unlocked', { roomId });
       socket.emit('room_unlocked_success', { roomId });
-      log.adminAction('unlock_room', userId, roomId);
+      
+      // Fetch user and room info for logging
+      let userDisplayName = userId;
+      let roomName = roomId;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+        const room = await ChatRoomService.getById(roomId);
+        roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+      } catch (error) {
+        // Continue with IDs if fetch fails
+      }
+
+      log.adminAction('unlock_room', userId, roomId, {
+        userDisplayName,
+        roomName,
+      });
     } catch (error) {
       log.error('Failed to unlock room', error, { userId, roomId });
       socket.emit('error', { code: 'UNLOCK_ERROR', message: 'Failed to unlock room' });

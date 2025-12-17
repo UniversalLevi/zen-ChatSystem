@@ -20,7 +20,19 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
       // Emit unread count update
       const unreadCount = await DMService.getUnreadCount(userId);
       socket.emit('notification:unread_count', { count: unreadCount });
-      log.dm('joined', conversationId, userId);
+      
+      // Fetch user info for logging
+      let userDisplayName = userId;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+      } catch (error) {
+        // Continue with ID if fetch fails
+      }
+      
+      log.dm('joined', conversationId, userId, {
+        userDisplayName,
+      });
     } catch (error) {
       log.error('Failed to join DM conversation', error, { userId, conversationId });
       socket.emit('error', { code: 'JOIN_ERROR', message: 'Failed to join conversation' });
@@ -28,9 +40,21 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
   });
 
   // Leave conversation room
-  socket.on('dm:leave', ({ conversationId }) => {
+  socket.on('dm:leave', async ({ conversationId }) => {
     socket.leave(`dm:${conversationId}`);
-    log.dm('left', conversationId, userId);
+    
+    // Fetch user info for logging
+    let userDisplayName = userId;
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+    } catch (error) {
+      // Continue with ID if fetch fails
+    }
+    
+    log.dm('left', conversationId, userId, {
+      userDisplayName,
+    });
   });
 
   // Send DM
@@ -57,12 +81,32 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
       // Emit to conversation room
       io.to(`dm:${conversationId}`).emit('dm:new_message', populated);
       
+      // Fetch user info for logging
+      let userDisplayName = userId;
+      let username: string | undefined;
+      let targetUserName: string | undefined;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+        username = user.username;
+        if (otherParticipant) {
+          const targetUser = await UserService.getById(otherParticipant.toString());
+          targetUserName = targetUser.username ? `@${targetUser.username}` : targetUser.displayName;
+        }
+      } catch (error) {
+        // Continue with IDs if fetch fails
+      }
+      
       log.dm('message_sent', conversationId, userId, {
         messageId: message._id.toString(),
         hasContent: !!content,
         hasAttachments: !!(attachments && attachments.length > 0),
         isFirstMessage,
         recipientId: otherParticipant?.toString(),
+        userDisplayName,
+        username,
+        targetUserName,
+        contentPreview: content?.substring(0, 100),
       });
       
       // Emit notification to other participant

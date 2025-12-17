@@ -24,7 +24,9 @@ export const register = async (
     log.auth('register', user._id.toString(), {
       email,
       displayName,
+      username: user.username,
       hasPhone: !!phone,
+      userDisplayName: displayName,
     });
 
     res.status(201).json({
@@ -72,6 +74,8 @@ export const login = async (
       email,
       role: user.role,
       ip: req.ip,
+      userDisplayName: user.displayName,
+      username: user.username,
     });
 
     res.json({
@@ -124,7 +128,20 @@ export const logout = async (
   try {
     if (req.user) {
       await AuthService.logout(req.user.userId);
-      log.auth('logout', req.user.userId);
+      
+      // Fetch user info for logging
+      let userDisplayName = req.user.userId;
+      try {
+        const { UserService } = await import('../services/UserService');
+        const user = await UserService.getById(req.user.userId);
+        userDisplayName = user.displayName;
+      } catch (error) {
+        // Continue with ID if fetch fails
+      }
+      
+      log.auth('logout', req.user.userId, {
+        userDisplayName,
+      });
     }
 
     res.json({

@@ -70,9 +70,25 @@ export const createConversation = async (
 
     const populated = await conversation.populate('participants', 'displayName username profilePicture');
 
+    // Fetch user info for logging
+    let userDisplayName = userId;
+    let userUsername: string | undefined;
+    let targetUserName: string | undefined;
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+      userUsername = user.username;
+      targetUserName = targetUser.username ? `@${targetUser.username}` : targetUser.displayName;
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
     log.dm('conversation_created', conversation._id.toString(), userId, {
       targetUserId: targetUser._id.toString(),
       targetUsername: username,
+      userDisplayName,
+      username: userUsername,
+      targetUserName,
     });
 
     res.status(201).json({
@@ -126,10 +142,24 @@ export const sendMessage = async (
 
     const populated = await message.populate('senderId', 'displayName username profilePicture role');
 
+    // Fetch user info for logging
+    let userDisplayName = userId;
+    let username: string | undefined;
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+      username = user.username;
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
     log.dm('message_sent_via_api', id, userId, {
       messageId: message._id.toString(),
       hasContent: !!content,
       hasAttachments: !!(attachments && attachments.length > 0),
+      userDisplayName,
+      username,
+      contentPreview: content?.substring(0, 100),
     });
 
     res.status(201).json({
@@ -152,7 +182,18 @@ export const markAsRead = async (
 
     await DMService.markAsRead(id, userId);
 
-    log.dm('marked_as_read', id, userId);
+    // Fetch user info for logging
+    let userDisplayName = userId;
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+    } catch (error) {
+      // Continue with ID if fetch fails
+    }
+
+    log.dm('marked_as_read', id, userId, {
+      userDisplayName,
+    });
 
     res.json({
       success: true,
@@ -183,8 +224,18 @@ export const editMessage = async (
 
     const message = await DMService.editMessage(id, userId, content);
 
+    // Fetch user info for logging
+    let userDisplayName = userId;
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+    } catch (error) {
+      // Continue with ID if fetch fails
+    }
+
     log.dm('message_edited', message.conversationId.toString(), userId, {
       messageId: id,
+      userDisplayName,
     });
 
     res.json({
@@ -212,8 +263,18 @@ export const deleteMessage = async (
     await DMService.deleteMessage(id, userId);
 
     if (messageBeforeDelete) {
+      // Fetch user info for logging
+      let userDisplayName = userId;
+      try {
+        const user = await UserService.getById(userId);
+        userDisplayName = user.displayName;
+      } catch (error) {
+        // Continue with ID if fetch fails
+      }
+
       log.dm('message_deleted', messageBeforeDelete.conversationId.toString(), userId, {
         messageId: id,
+        userDisplayName,
       });
     }
 

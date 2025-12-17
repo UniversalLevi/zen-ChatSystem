@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { ChatRoomService, ChatService, AuditService } from '../services';
+import { ChatRoomService, ChatService, AuditService, UserService } from '../services';
 import { AuthenticatedRequest } from '../types';
 import { canAccessRoom, canCreateDM } from '../guards/roomGuards';
 import { emitToRoom } from '../socket';
@@ -89,9 +89,27 @@ export const createOrGetDM = async (
       room = await ChatRoomService.getOrCreateUserDM(userId, targetUserId);
     }
 
+    // Fetch user info for logging
+    let userDisplayName = userId;
+    let username: string | undefined;
+    let targetUserName: string | undefined;
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+      username = user.username;
+      const targetUser = await UserService.getById(targetUserId);
+      targetUserName = targetUser.username ? `@${targetUser.username}` : targetUser.displayName;
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
     log.room('dm_created', room._id.toString(), userId, {
       targetUserId,
       roomType: room.type,
+      roomName: room.name || 'Direct Message',
+      userDisplayName,
+      username,
+      targetUserName,
     });
 
     res.json({
@@ -131,10 +149,21 @@ export const createRoom = async (
       reason: 'Created new chat room',
     });
 
+    // Fetch admin info for logging
+    let userDisplayName = adminId;
+    try {
+      const admin = await UserService.getById(adminId);
+      userDisplayName = admin.displayName;
+    } catch (error) {
+      // Continue with ID if fetch fails
+    }
+
     log.adminAction('create_room', adminId, room._id.toString(), {
       type,
       name,
       hasDescription: !!description,
+      userDisplayName,
+      roomName: name,
     });
 
     res.json({
@@ -157,7 +186,22 @@ export const deleteRoom = async (
 
     await ChatRoomService.deleteRoom(roomId, adminId);
 
-    log.adminAction('delete_room', adminId, roomId);
+    // Fetch admin and room info for logging
+    let userDisplayName = adminId;
+    let roomName = roomId;
+    try {
+      const admin = await UserService.getById(adminId);
+      userDisplayName = admin.displayName;
+      const room = await ChatRoomService.getById(roomId);
+      roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
+    log.adminAction('delete_room', adminId, roomId, {
+      userDisplayName,
+      roomName,
+    });
 
     res.json({
       success: true,
@@ -179,7 +223,23 @@ export const deleteRoomForUser = async (
 
     await ChatRoomService.deleteRoomForUser(roomId, userId);
 
-    log.userAction('delete_room_for_user', userId, { roomId });
+    // Fetch user and room info for logging
+    let userDisplayName = userId;
+    let roomName = roomId;
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+      const room = await ChatRoomService.getById(roomId);
+      roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
+    log.userAction('delete_room_for_user', userId, { 
+      roomId,
+      userDisplayName,
+      roomName,
+    });
 
     res.json({
       success: true,
@@ -207,9 +267,26 @@ export const deleteMessage = async (
     // Emit real-time update to all users in the room
     emitToRoom(message.chatRoomId.toString(), 'message_deleted', { messageId: id });
 
+    // Fetch user and room info for logging
+    let userDisplayName = userId;
+    let username: string | undefined;
+    let roomName = message.chatRoomId.toString();
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+      username = user.username;
+      const room = await ChatRoomService.getById(message.chatRoomId.toString());
+      roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
     log.message('deleted', id, userId, message.chatRoomId.toString(), {
       reason: reason || 'Deleted',
       deletedByAdmin: userRole === 'ADMIN',
+      userDisplayName,
+      username,
+      roomName,
     });
 
     res.json({
@@ -233,7 +310,23 @@ export const lockRoom = async (
 
     const room = await ChatRoomService.lockRoom(roomId, reason || 'Locked by admin', adminId);
 
-    log.adminAction('lock_room', adminId, roomId, { reason: reason || 'Locked by admin' });
+    // Fetch admin and room info for logging
+    let userDisplayName = adminId;
+    let roomName = roomId;
+    try {
+      const admin = await UserService.getById(adminId);
+      userDisplayName = admin.displayName;
+      const room = await ChatRoomService.getById(roomId);
+      roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
+    log.adminAction('lock_room', adminId, roomId, { 
+      reason: reason || 'Locked by admin',
+      userDisplayName,
+      roomName,
+    });
 
     res.json({
       success: true,
@@ -255,7 +348,22 @@ export const unlockRoom = async (
 
     const room = await ChatRoomService.unlockRoom(roomId, adminId);
 
-    log.adminAction('unlock_room', adminId, roomId);
+    // Fetch admin and room info for logging
+    let userDisplayName = adminId;
+    let roomName = roomId;
+    try {
+      const admin = await UserService.getById(adminId);
+      userDisplayName = admin.displayName;
+      const room = await ChatRoomService.getById(roomId);
+      roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
+    log.adminAction('unlock_room', adminId, roomId, {
+      userDisplayName,
+      roomName,
+    });
 
     res.json({
       success: true,
@@ -437,7 +545,22 @@ export const unpinMessage = async (
 
     const message = await ChatService.unpinMessage(messageId, userId, userRole);
 
-    log.message('unpinned', messageId, userId, message.chatRoomId.toString());
+    // Fetch user and room info for logging
+    let userDisplayName = userId;
+    let roomName = message.chatRoomId.toString();
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+      const room = await ChatRoomService.getById(message.chatRoomId.toString());
+      roomName = room.name || (room.type === 'public' ? 'Public Chat' : room.type === 'admin_internal' ? 'Admin Internal' : room.type);
+    } catch (error) {
+      // Continue with IDs if fetch fails
+    }
+
+    log.message('unpinned', messageId, userId, message.chatRoomId.toString(), {
+      userDisplayName,
+      roomName,
+    });
 
     // Emit socket event
     emitToRoom(message.chatRoomId.toString(), 'message_unpinned', {

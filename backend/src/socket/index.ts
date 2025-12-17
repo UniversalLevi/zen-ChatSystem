@@ -5,7 +5,7 @@ import { socketAuthMiddleware, AuthenticatedSocket } from '../middleware/socketA
 import { setupChatHandlers } from './handlers/chat';
 import { setupAdminHandlers } from './handlers/admin';
 import { setupDMHandlers } from './handlers/dm';
-import { ChatRoomService } from '../services';
+import { ChatRoomService, UserService } from '../services';
 import { log } from '../utils/logger';
 
 let io: Server;
@@ -26,20 +26,38 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     const authSocket = socket as AuthenticatedSocket;
     const { userId, role } = authSocket.user;
 
+    // Fetch user info for logging
+    let userDisplayName = userId;
+    let username: string | undefined;
+    try {
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+      username = user.username;
+    } catch (error) {
+      // If user fetch fails, continue with userId
+    }
+
     log.socketEvent('connection', userId, {
       socketId: socket.id,
       role,
       ip: socket.handshake.address,
       userAgent: socket.handshake.headers['user-agent'],
+      userDisplayName,
+      username,
     });
 
     // Auto-join public room
     try {
       const publicRoom = await ChatRoomService.getOrCreatePublicRoom();
       socket.join(publicRoom._id.toString());
-      log.room('auto_joined', publicRoom._id.toString(), userId, { roomType: 'public' });
+      log.room('auto_joined', publicRoom._id.toString(), userId, { 
+        roomType: 'public',
+        roomName: publicRoom.name || 'Public Chat',
+        userDisplayName,
+        username,
+      });
     } catch (error) {
-      log.error('Failed to auto-join public room', error, { userId });
+      log.error('Failed to auto-join public room', error, { userId, userDisplayName });
     }
 
     // Join user's personal notification room
@@ -61,9 +79,14 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
         const adminRoom = await ChatRoomService.getOrCreateAdminInternalRoom();
         socket.join(adminRoom._id.toString());
         socket.join('admin:notifications');
-        log.room('admin_joined', adminRoom._id.toString(), userId, { roomType: 'admin_internal' });
+        log.room('admin_joined', adminRoom._id.toString(), userId, { 
+          roomType: 'admin_internal',
+          roomName: adminRoom.name || 'Admin Internal',
+          userDisplayName,
+          username,
+        });
       } catch (error) {
-        log.error('Failed to join admin room', error, { userId });
+        log.error('Failed to join admin room', error, { userId, userDisplayName });
       }
     }
 
@@ -80,6 +103,8 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
       log.socketEvent('disconnection', userId, {
         socketId: socket.id,
         reason,
+        userDisplayName,
+        username,
         ...(duration !== undefined && { duration }),
       });
     });

@@ -57,6 +57,18 @@ export class UploadService {
       url,
     });
 
+    // Fetch user info for logging
+    let userDisplayName = userId;
+    let username: string | undefined;
+    try {
+      const { UserService } = await import('./UserService');
+      const user = await UserService.getById(userId);
+      userDisplayName = user.displayName;
+      username = user.username;
+    } catch (error) {
+      // Continue with ID if fetch fails
+    }
+
     log.upload('created', userId, {
       uploadId: upload._id.toString(),
       filename,
@@ -64,6 +76,8 @@ export class UploadService {
       type,
       size,
       mimetype,
+      userDisplayName,
+      username,
     });
 
     return upload;
