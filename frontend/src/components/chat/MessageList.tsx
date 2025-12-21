@@ -4,7 +4,7 @@ import { Message, User } from '@/types';
 import { clsx } from 'clsx';
 import { format, isToday, isYesterday } from 'date-fns';
 import { useState, useRef, useEffect, forwardRef, useImperativeHandle } from 'react';
-import { Reply, Forward, AlertCircle, CheckCheck, Trash2, Copy, MoreHorizontal, Edit2, X, Check, Loader2, Shield, Image, Video, FileAudio, Play, MessageSquare, Pin, PinOff } from 'lucide-react';
+import { Reply, Forward, AlertCircle, CheckCheck, Trash2, Copy, MoreHorizontal, Edit2, X, Check, Loader2, Shield, Image, Video, FileAudio, Play, MessageSquare, Pin, PinOff, Share2 } from 'lucide-react';
 import { useAuthStore } from '@/stores/authStore';
 import { useChatStore } from '@/stores/chatStore';
 import { toast } from '@/stores/toastStore';
@@ -19,6 +19,7 @@ interface MessageListProps {
   currentUserId: string;
   onReply?: (message: Message) => void;
   onScrollToMessage?: (messageId: string) => void;
+  onShareProfile?: (profileLink: string) => void;
 }
 
 export interface MessageListRef {
@@ -27,7 +28,7 @@ export interface MessageListRef {
 }
 
 export const MessageList = forwardRef<MessageListRef, MessageListProps>(
-  ({ messages, currentUserId, onReply, onScrollToMessage }, ref) => {
+  ({ messages, currentUserId, onReply, onScrollToMessage, onShareProfile }, ref) => {
     const messageRefs = useRef<Map<string, HTMLDivElement>>(new Map());
     const [highlightedMessageId, setHighlightedMessageId] = useState<string | null>(null);
 
@@ -130,6 +131,7 @@ export const MessageList = forwardRef<MessageListRef, MessageListProps>(
                       isHighlighted={highlightedMessageId === message._id}
                       onReply={onReply}
                       onReplyClick={handleReplyClick}
+                      onShareProfile={onShareProfile}
                     />
                   </div>
                 );
@@ -152,6 +154,7 @@ function MessageBubble({
   isHighlighted,
   onReply,
   onReplyClick,
+  onShareProfile,
 }: {
   message: Message;
   isOwn: boolean;
@@ -160,6 +163,7 @@ function MessageBubble({
   isHighlighted?: boolean;
   onReply?: (message: Message) => void;
   onReplyClick?: (messageId: string) => void;
+  onShareProfile?: (profileLink: string) => void;
 }) {
   const router = useRouter();
   const { user } = useAuthStore();
@@ -576,6 +580,37 @@ function MessageBubble({
                   <Reply className="w-4 h-4" />
                   Reply
                 </button>
+                {message.senderId && !isOwn && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const senderId = message.senderId?._id;
+                      if (!senderId) return;
+                      
+                      try {
+                        // Get user profile to get username
+                        const profileResponse = await api.getPublicProfile(senderId);
+                        const profile = profileResponse.data;
+                        if (profile) {
+                          const profileLink = `${window.location.origin}/u/${profile.username || senderId}`;
+                          onShareProfile?.(profileLink + ' ');
+                          setShowMenu(false);
+                          toast.success('Profile link added', 'Profile link inserted into message');
+                        }
+                      } catch (error) {
+                        // Fallback to userId if username not available
+                        const profileLink = `${window.location.origin}/u/${senderId}`;
+                        onShareProfile?.(profileLink + ' ');
+                        setShowMenu(false);
+                        toast.success('Profile link added', 'Profile link inserted into message');
+                      }
+                    }}
+                    className="w-full flex items-center gap-3 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800/50 transition-colors"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    Share Profile
+                  </button>
+                )}
                 {canEdit && (
                   <button
                     type="button"

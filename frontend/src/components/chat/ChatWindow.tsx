@@ -23,6 +23,7 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
   const { user } = useAuthStore();
   const scrollRef = useRef<HTMLDivElement>(null);
   const messageListRef = useRef<MessageListRef>(null);
+  const insertTextRef = useRef<((text: string) => void) | null>(null);
   const [replyToMessage, setReplyToMessage] = useState<Message | null>(null);
   const [showScrollButton, setShowScrollButton] = useState(false);
   const [unpinningMessageId, setUnpinningMessageId] = useState<string | null>(null);
@@ -405,6 +406,9 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
             currentUserId={user?._id || ''}
             onReply={handleReply}
             onScrollToMessage={handleScrollToMessage}
+            onShareProfile={(profileLink: string) => {
+              insertTextRef.current?.(profileLink);
+            }}
           />
         )}
         
@@ -431,6 +435,7 @@ export function ChatWindow({ onScrollToMessage: parentScrollToMessage }: ChatWin
         restrictionType={restrictionDetails?.status}
         replyToMessage={replyToMessage}
         onCancelReply={handleCancelReply}
+        insertTextRef={insertTextRef}
       />
     </div>
   );

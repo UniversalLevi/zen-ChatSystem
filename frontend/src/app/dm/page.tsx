@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { useDMStore } from '@/stores/dmStore';
 import { socketClient } from '@/lib/socket';
-import { Search, MessageSquare, Send, Paperclip, Loader2, User, X } from 'lucide-react';
+import { Search, MessageSquare, Send, Paperclip, Loader2, User, X, Share2, MoreHorizontal } from 'lucide-react';
 import { clsx } from 'clsx';
 import { api } from '@/lib/api';
 import { toast } from '@/stores/toastStore';
@@ -31,6 +31,7 @@ export default function DMPage() {
   const [messageContent, setMessageContent] = useState('');
   const [searchResults, setSearchResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [messageMenuOpen, setMessageMenuOpen] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -302,12 +303,13 @@ export default function DMPage() {
                   const senderId = typeof msg.senderId === 'object' ? msg.senderId._id : msg.senderId;
                   const isOwn = senderId === user?._id;
                   const senderName = typeof msg.senderId === 'object' ? msg.senderId.displayName : 'Unknown';
+                  const senderData = typeof msg.senderId === 'object' ? msg.senderId : null;
                   return (
                     <div
                       key={msg._id}
-                      className={clsx('flex', isOwn ? 'justify-end' : 'justify-start')}
+                      className={clsx('flex group', isOwn ? 'justify-end' : 'justify-start')}
                     >
-                      <div className={clsx('max-w-[70%]', isOwn ? 'items-end' : 'items-start')}>
+                      <div className={clsx('max-w-[70%] relative', isOwn ? 'items-end' : 'items-start')}>
                         {!isOwn && (
                           <p className="text-xs text-zinc-500 mb-1 px-2">
                             {senderName}
@@ -315,7 +317,7 @@ export default function DMPage() {
                         )}
                         <div
                           className={clsx(
-                            'px-4 py-2 rounded-2xl',
+                            'px-4 py-2 rounded-2xl relative',
                             isOwn
                               ? 'bg-copper-500 text-charcoal-950'
                               : 'bg-zinc-800 text-zinc-100'
@@ -346,9 +348,55 @@ export default function DMPage() {
                             </div>
                           )}
                           {msg.content && <p className="whitespace-pre-wrap">{msg.content}</p>}
-                          <p className="text-xs opacity-70 mt-1">
-                            {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                          </p>
+                          <div className="flex items-center justify-between mt-1 gap-2">
+                            <p className="text-xs opacity-70">
+                              {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            </p>
+                            {!isOwn && senderData && (
+                              <div className="relative">
+                                <button
+                                  onClick={() => setMessageMenuOpen(messageMenuOpen === msg._id ? null : msg._id)}
+                                  className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-black/10 transition-opacity"
+                                  title="Message options"
+                                >
+                                  <MoreHorizontal className="w-4 h-4" />
+                                </button>
+                                {messageMenuOpen === msg._id && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-40"
+                                      onClick={() => setMessageMenuOpen(null)}
+                                    />
+                                    <div className="absolute top-full right-0 mt-1 w-40 surface-elevated rounded-xl py-1 shadow-xl z-50">
+                                      <button
+                                        onClick={async () => {
+                                          try {
+                                            const profileResponse = await api.getPublicProfile(senderId);
+                                            const profile = profileResponse.data;
+                                            if (profile) {
+                                              const profileLink = `${window.location.origin}/u/${profile.username || senderId}`;
+                                              setMessageContent(prev => prev + (prev ? ' ' : '') + profileLink + ' ');
+                                              setMessageMenuOpen(null);
+                                              toast.success('Profile link added', 'Profile link inserted into message');
+                                            }
+                                          } catch (error) {
+                                            const profileLink = `${window.location.origin}/u/${senderId}`;
+                                            setMessageContent(prev => prev + (prev ? ' ' : '') + profileLink + ' ');
+                                            setMessageMenuOpen(null);
+                                            toast.success('Profile link added', 'Profile link inserted into message');
+                                          }
+                                        }}
+                                        className="w-full flex items-center gap-3 px-3 py-2 text-sm text-zinc-300 hover:bg-zinc-800/50 transition-colors"
+                                      >
+                                        <Share2 className="w-4 h-4" />
+                                        Share Profile
+                                      </button>
+                                    </div>
+                                  </>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

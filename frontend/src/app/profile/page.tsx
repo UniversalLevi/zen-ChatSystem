@@ -21,6 +21,7 @@ import {
   Save,
   MessageSquare,
   Phone,
+  Share2,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -304,8 +305,40 @@ export default function ProfilePage() {
                 <User className="w-4 h-4" />
               </label>
             </div>
-            <div className="text-center sm:text-left">
-              <h2 className="text-xl font-semibold text-zinc-100">{user.displayName}</h2>
+            <div className="text-center sm:text-left flex-1">
+              <div className="flex items-center justify-center sm:justify-start gap-2 mb-1">
+                <h2 className="text-xl font-semibold text-zinc-100">{user.displayName}</h2>
+                <button
+                  onClick={async () => {
+                    const url = `${window.location.origin}/u/${user.username || user._id}`;
+                    if (navigator.share) {
+                      try {
+                        await navigator.share({
+                          title: `${user.displayName}'s Profile`,
+                          text: user.bio || `Check out ${user.displayName}'s profile`,
+                          url: url,
+                        });
+                        toast.success('Shared', 'Profile shared successfully');
+                        return;
+                      } catch (error: any) {
+                        if (error.name !== 'AbortError') {
+                          console.error('Share failed:', error);
+                        }
+                      }
+                    }
+                    try {
+                      await navigator.clipboard.writeText(url);
+                      toast.success('Copied', 'Profile link copied to clipboard');
+                    } catch (error) {
+                      toast.error('Failed', 'Could not copy link to clipboard');
+                    }
+                  }}
+                  className="p-1.5 rounded-lg hover:bg-zinc-800/50 text-zinc-400 hover:text-copper-500 transition-colors"
+                  title="Share profile"
+                >
+                  <Share2 className="w-4 h-4" />
+                </button>
+              </div>
               {user.username && <p className="text-zinc-400 text-sm">@{user.username}</p>}
               <p className="text-zinc-500">{user.email}</p>
               <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">

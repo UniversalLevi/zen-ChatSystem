@@ -19,9 +19,11 @@ interface MessageInputProps {
   restrictionType?: string;
   replyToMessage?: Message | null;
   onCancelReply?: () => void;
+  onInsertText?: (text: string) => void;
+  insertTextRef?: React.MutableRefObject<((text: string) => void) | null>;
 }
 
-export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propRestricted, restrictionType, replyToMessage, onCancelReply }: MessageInputProps) {
+export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propRestricted, restrictionType, replyToMessage, onCancelReply, insertTextRef }: MessageInputProps) {
   const { sendMessage } = useChatStore();
   const { user } = useAuthStore();
   const [content, setContent] = useState('');
@@ -34,6 +36,31 @@ export function MessageInput({ roomId, isLocked, lockReason, isRestricted: propR
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const typingTimeoutRef = useRef<NodeJS.Timeout>();
+
+  // Expose insertText function via ref
+  useEffect(() => {
+    if (insertTextRef) {
+      insertTextRef.current = (text: string) => {
+        if (textareaRef.current) {
+          const textarea = textareaRef.current;
+          const start = textarea.selectionStart || 0;
+          const end = textarea.selectionEnd || 0;
+          // Read current content from textarea to avoid stale closure issues
+          const currentContent = textarea.value;
+          const newContent = currentContent.slice(0, start) + text + currentContent.slice(end);
+          setContent(newContent);
+          // Focus and set cursor position after inserted text
+          setTimeout(() => {
+            if (textareaRef.current) {
+              textareaRef.current.focus();
+              const newPosition = start + text.length;
+              textareaRef.current.setSelectionRange(newPosition, newPosition);
+            }
+          }, 0);
+        }
+      };
+    }
+  }, [insertTextRef]);
 
   useEffect(() => {
     if (textareaRef.current) {
