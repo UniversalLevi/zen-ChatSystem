@@ -19,7 +19,29 @@ export interface UpdateStatusPayload {
 
 export class UserService {
   static async getById(userId: string | Types.ObjectId): Promise<IUser> {
+    // Validate ObjectId format to prevent CastError
+    if (typeof userId === 'string' && (!Types.ObjectId.isValid(userId) || userId.length !== 24)) {
+      throw new NotFoundError('User not found', 'USER_NOT_FOUND');
+    }
     const user = await User.findById(userId);
+    if (!user) {
+      throw new NotFoundError('User not found', 'USER_NOT_FOUND');
+    }
+    return user;
+  }
+
+  static async getByIdOrUsername(identifier: string | Types.ObjectId): Promise<IUser> {
+    // If it's a valid ObjectId, try to find by ID
+    if (Types.ObjectId.isValid(identifier as string)) {
+      try {
+        return await this.getById(identifier);
+      } catch (error) {
+        // If not found, continue to try username
+      }
+    }
+    
+    // Try to find by username
+    const user = await this.findByUsername(identifier as string);
     if (!user) {
       throw new NotFoundError('User not found', 'USER_NOT_FOUND');
     }
@@ -236,14 +258,35 @@ export class UserService {
     return user;
   }
 
-  static async getPublicProfile(userId: string): Promise<{
+  static async getPublicProfile(identifier: string): Promise<{
     _id: Types.ObjectId;
     username?: string;
     displayName: string;
     profilePicture?: string;
     bio?: string;
   }> {
-    const user = await this.getById(userId);
+    // Check if identifier is a valid ObjectId (must be exactly 24 hex characters)
+    const isValidObjectId = /^[0-9a-fA-F]{24}$/.test(identifier);
+    
+    let user: IUser | null = null;
+    
+    // If it's a valid ObjectId, try to find by ID first
+    if (isValidObjectId) {
+      try {
+        user = await this.getById(identifier);
+      } catch (error) {
+        // If not found by ID, try username as fallback (in case someone uses an ObjectId as username, unlikely but possible)
+        user = await this.findByUsername(identifier);
+      }
+    } else {
+      // Not a valid ObjectId format, try to find by username
+      user = await this.findByUsername(identifier);
+    }
+
+    if (!user) {
+      throw new NotFoundError('User not found', 'USER_NOT_FOUND');
+    }
+
     return {
       _id: user._id,
       username: user.username,
