@@ -76,6 +76,36 @@ export interface MentorshipSession {
   updatedAt: string;
 }
 
+export interface PostMedia {
+  uploadId: string;
+  type: 'image' | 'video';
+  url: string;
+  filename: string;
+  size: number;
+}
+
+export interface Post {
+  _id: string;
+  userId: { _id: string; displayName: string; username?: string; profilePicture?: string };
+  media: PostMedia[];
+  caption: string;
+  likeCount: number;
+  commentCount: number;
+  isLiked?: boolean;
+  commentsDisabled: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface Comment {
+  _id: string;
+  postId: string;
+  userId: { _id: string; displayName: string; username?: string; profilePicture?: string };
+  content: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 // Socket Events
 export interface ClientToServerEvents {
   join_room: (data: { roomId: string }) => void;
@@ -99,6 +129,11 @@ export interface ServerToClientEvents {
   user_status_changed: (data: { userId: string; status: UserStatus }) => void;
   room_locked: (data: { roomId: string; reason: string }) => void;
   mentorship_status: (data: { sessionId: string; status: MentorshipStatus }) => void;
+  'post:new': (post: Post) => void;
+  'post:like:update': (data: { postId: string; likeCount: number; liked: boolean }) => void;
+  'post:comment': (data: { postId: string; comment: Comment }) => void;
+  'post:delete': (data: { postId: string }) => void;
+  'post:comment:deleted': (data: { postId: string; commentId: string }) => void;
   error: (data: { code: string; message: string }) => void;
 }
 

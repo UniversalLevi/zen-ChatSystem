@@ -39,6 +39,36 @@ export interface Attachment {
   size: number;
 }
 
+export interface PostMedia {
+  uploadId: string;
+  type: 'image' | 'video';
+  url: string;
+  filename: string;
+  size: number;
+}
+
+export interface Post {
+  _id: string;
+  userId: { _id: string; displayName: string; username?: string; profilePicture?: string };
+  media: PostMedia[];
+  caption: string;
+  likeCount: number;
+  commentCount: number;
+  isLiked?: boolean;
+  commentsDisabled: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface Comment {
+  _id: string;
+  postId: string;
+  userId: { _id: string; displayName: string; username?: string; profilePicture?: string };
+  content: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface Message {
   _id: string;
   senderId: { _id: string; displayName: string; role: UserRole; profilePicture?: string } | null;

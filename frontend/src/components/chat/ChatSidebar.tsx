@@ -28,6 +28,7 @@ import {
   Check,
   MoreVertical,
   Trash2,
+  FileText,
 } from 'lucide-react';
 
 interface ChatSidebarProps {
@@ -302,6 +303,14 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
 
       {/* Footer */}
       <div className="p-4 border-t border-zinc-800/50 space-y-1">
+        <button
+          type="button"
+          onClick={() => handleNavigation('/posts')}
+          className="sidebar-item w-full"
+        >
+          <FileText className="w-5 h-5" />
+          <span className="text-sm">Posts</span>
+        </button>
         <button
           type="button"
           onClick={() => handleNavigation('/dm')}

@@ -28,7 +28,10 @@ export type AuditAction =
   | 'create_room'
   | 'participant_added'
   | 'participant_removed'
-  | 'display_override_used';
+  | 'display_override_used'
+  | 'post_deleted'
+  | 'post_comments_disabled'
+  | 'post_comments_enabled';
 
 export interface UserPermissions {
   canUserChatUser: boolean;

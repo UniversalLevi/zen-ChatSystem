@@ -1,4 +1,4 @@
-import { ApiResponse, AuthTokens, User, ChatRoom, Message, MentorshipSession, AuditLog, PaginatedResponse } from '@/types';
+import { ApiResponse, AuthTokens, User, ChatRoom, Message, MentorshipSession, AuditLog, PaginatedResponse, Post, Comment } from '@/types';
 
 /**
  * Get API URL dynamically based on environment
@@ -493,6 +493,92 @@ class ApiClient {
       status: string;
       createdAt: string;
     }>>(`/support/tickets?${params}`);
+  }
+
+  // Posts
+  async createPost(media: File[], caption: string) {
+    const formData = new FormData();
+    media.forEach((file) => {
+      formData.append('media', file);
+    });
+    formData.append('caption', caption);
+
+    const apiUrl = getApiUrlDynamic();
+    const url = `${apiUrl}/api/posts`;
+    
+    const headers: Record<string, string> = {};
+    if (this.accessToken) {
+      headers['Authorization'] = `Bearer ${this.accessToken}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || 'Failed to create post');
+    }
+
+    return data;
+  }
+
+  async getPosts(cursor?: string, limit = 20) {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (cursor) params.set('cursor', cursor);
+    return this.request<ApiResponse<Post[]> & { nextCursor: string | null }>(`/posts?${params}`);
+  }
+
+  async getPostById(postId: string) {
+    return this.request<ApiResponse<Post>>(`/posts/${postId}`);
+  }
+
+  async likePost(postId: string) {
+    return this.request<ApiResponse<{ liked: boolean; likeCount: number }>>(`/posts/${postId}/like`, {
+      method: 'POST',
+    });
+  }
+
+  async deletePost(postId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/posts/${postId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async disablePostComments(postId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/posts/${postId}/comments/disable`, {
+      method: 'POST',
+    });
+  }
+
+  async enablePostComments(postId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/posts/${postId}/comments/enable`, {
+      method: 'POST',
+    });
+  }
+
+  async getPostComments(postId: string, page = 1, limit = 50) {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    return this.request<PaginatedResponse<Comment>>(`/posts/${postId}/comments?${params}`);
+  }
+
+  async createComment(postId: string, content: string) {
+    return this.request<ApiResponse<Comment>>(`/posts/${postId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  async deleteComment(commentId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/comments/${commentId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getPostStats() {
+    return this.request<ApiResponse<{ totalPosts: number }>>('/posts/stats');
   }
 }
 

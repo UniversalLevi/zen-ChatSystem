@@ -7,6 +7,8 @@ import auditRoutes from './auditRoutes';
 import searchRoutes from './searchRoutes';
 import uploadRoutes from './uploadRoutes';
 import dmRoutes from './dmRoutes';
+import postRoutes from './postRoutes';
+import commentRoutes from './commentRoutes';
 
 const router = Router();
 
@@ -18,6 +20,8 @@ router.use('/audit', auditRoutes);
 router.use('/search', searchRoutes);
 router.use('/uploads', uploadRoutes);
 router.use('/dm', dmRoutes);
+router.use('/posts', postRoutes);
+router.use('/comments', commentRoutes);
 
 // Health check
 router.get('/health', (req, res) => {

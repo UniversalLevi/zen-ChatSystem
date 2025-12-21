@@ -14,6 +14,7 @@ import {
   Activity,
   ArrowUpRight,
   Clock,
+  Image,
 } from 'lucide-react';
 
 interface DashboardStats {
@@ -21,6 +22,7 @@ interface DashboardStats {
   activeUsers: number;
   activeSessions: number;
   recentAuditLogs: number;
+  totalPosts: number;
 }
 
 export default function AdminDashboard() {
@@ -31,6 +33,7 @@ export default function AdminDashboard() {
     activeUsers: 0,
     activeSessions: 0,
     recentAuditLogs: 0,
+    totalPosts: 0,
   });
   const [mounted, setMounted] = useState(false);
 
@@ -52,10 +55,11 @@ export default function AdminDashboard() {
   useEffect(() => {
     const loadStats = async () => {
       try {
-        const [usersRes, sessionsRes, auditRes] = await Promise.all([
+        const [usersRes, sessionsRes, auditRes, postsRes] = await Promise.all([
           api.getUsers(1, 1),
           api.getMentorshipSessions(1, { status: 'active' }),
           api.getAuditLogs(1),
+          api.getPostStats().catch(() => ({ data: { totalPosts: 0 } })), // Gracefully handle if endpoint doesn't exist
         ]);
 
         setStats({
@@ -63,6 +67,7 @@ export default function AdminDashboard() {
           activeUsers: usersRes.data?.filter((u) => u.status === 'active').length || 0,
           activeSessions: sessionsRes.pagination?.total || 0,
           recentAuditLogs: auditRes.pagination?.total || 0,
+          totalPosts: postsRes.data?.totalPosts || 0,
         });
       } catch (error) {
         console.error('Failed to load stats:', error);
@@ -128,6 +133,12 @@ export default function AdminDashboard() {
             value={stats.recentAuditLogs}
             color="amber"
           />
+          <StatCard
+            icon={<MessageSquare className="w-5 h-5" />}
+            label="Total Posts"
+            value={stats.totalPosts}
+            color="copper"
+          />
         </div>
 
         {/* Quick Actions */}
@@ -157,6 +168,12 @@ export default function AdminDashboard() {
               title="Audit Logs"
               description="Activity history"
               onClick={() => handleNavigation('/admin/audit')}
+            />
+            <QuickAction
+              icon={<Image className="w-5 h-5" />}
+              title="Posts Feed"
+              description="View all posts"
+              onClick={() => handleNavigation('/posts')}
             />
           </div>
         </div>

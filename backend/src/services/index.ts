@@ -9,4 +9,7 @@ export { ModerationService } from './ModerationService';
 export { SearchService } from './SearchService';
 export { DMService } from './DMService';
 export { EmailService } from './EmailService';
+export { PostService } from './PostService';
+export { CommentService } from './CommentService';
+export { UploadService } from './UploadService';
 

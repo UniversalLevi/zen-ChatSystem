@@ -5,6 +5,7 @@ import { socketAuthMiddleware, AuthenticatedSocket } from '../middleware/socketA
 import { setupChatHandlers } from './handlers/chat';
 import { setupAdminHandlers } from './handlers/admin';
 import { setupDMHandlers } from './handlers/dm';
+import { setupPostHandlers } from './handlers/posts';
 import { ChatRoomService, UserService } from '../services';
 import { log } from '../utils/logger';
 
@@ -94,6 +95,7 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     setupChatHandlers(io, authSocket);
     setupAdminHandlers(io, authSocket);
     setupDMHandlers(io, authSocket);
+    setupPostHandlers(io, authSocket);
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
@@ -137,5 +139,10 @@ export const emitToUser = (userId: string, event: string, data: unknown): void =
 
 export const emitToAdmins = (event: string, data: unknown): void => {
   io.to('admin:notifications').emit(event, data);
+};
+
+// Broadcast post events to all connected clients (global feed)
+export const emitPostEvent = (event: string, data: unknown): void => {
+  io.emit(event, data);
 };
 
