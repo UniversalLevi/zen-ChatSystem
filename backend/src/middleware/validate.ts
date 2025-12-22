@@ -38,3 +38,104 @@ export const paginationSchema = z.object({
 
 export const objectIdSchema = z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid ID format');
 
+// Community validation schemas
+export const createCommunitySchema = z.object({
+  body: z.object({
+    name: z.string().min(3).max(100),
+    description: z.preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.string().max(2000).optional()
+    ),
+    coverImage: z.preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.string().url().optional()
+    ),
+    visibility: z.enum(['public', 'private']).optional(),
+    rules: z.preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.string().max(5000).optional()
+    ),
+    autoApprove: z.boolean().optional(),
+  }),
+});
+
+export const updateCommunitySchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+  body: z.object({
+    name: z.string().min(3).max(100).optional(),
+    description: z.preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.string().max(2000).optional()
+    ),
+    coverImage: z.preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.string().url().optional()
+    ),
+    visibility: z.enum(['public', 'private']).optional(),
+    rules: z.preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.string().max(5000).optional()
+    ),
+    autoApprove: z.boolean().optional(),
+  }),
+});
+
+export const communitySlugSchema = z.object({
+  params: z.object({
+    slug: z.string().min(1),
+  }),
+});
+
+export const communityIdSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+});
+
+export const joinCommunitySchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+});
+
+export const leaveCommunitySchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+});
+
+export const updateMemberRoleSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+    userId: objectIdSchema,
+  }),
+  body: z.object({
+    role: z.enum(['admin', 'moderator', 'member']),
+  }),
+});
+
+export const listMembersSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+  query: z.object({
+    page: z.string().optional().transform((v) => parseInt(v || '1', 10)),
+    limit: z.string().optional().transform((v) => parseInt(v || '50', 10)),
+    role: z.enum(['owner', 'admin', 'moderator', 'member']).optional(),
+    status: z.enum(['active', 'timeout', 'softbanned']).optional(),
+    search: z.string().optional(),
+  }),
+});
+
+export const listCommunitiesSchema = z.object({
+  query: z.object({
+    page: z.string().optional().transform((v) => parseInt(v || '1', 10)),
+    limit: z.string().optional().transform((v) => parseInt(v || '20', 10)),
+    visibility: z.enum(['public', 'private']).optional(),
+    search: z.string().optional(),
+    ownerId: objectIdSchema.optional(),
+  }),
+});
+

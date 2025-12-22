@@ -29,6 +29,7 @@ import {
   MoreVertical,
   Trash2,
   FileText,
+  UsersRound,
 } from 'lucide-react';
 
 interface ChatSidebarProps {
@@ -303,6 +304,14 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
 
       {/* Footer */}
       <div className="p-4 border-t border-zinc-800/50 space-y-1">
+        <button
+          type="button"
+          onClick={() => handleNavigation('/communities')}
+          className="sidebar-item w-full"
+        >
+          <UsersRound className="w-5 h-5" />
+          <span className="text-sm">Communities</span>
+        </button>
         <button
           type="button"
           onClick={() => handleNavigation('/posts')}

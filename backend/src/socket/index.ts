@@ -6,6 +6,7 @@ import { setupChatHandlers } from './handlers/chat';
 import { setupAdminHandlers } from './handlers/admin';
 import { setupDMHandlers } from './handlers/dm';
 import { setupPostHandlers } from './handlers/posts';
+import { setupCommunityHandlers } from './handlers/community';
 import { ChatRoomService, UserService } from '../services';
 import { log } from '../utils/logger';
 
@@ -96,6 +97,7 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
     setupAdminHandlers(io, authSocket);
     setupDMHandlers(io, authSocket);
     setupPostHandlers(io, authSocket);
+    setupCommunityHandlers(io, authSocket);
 
     // Handle disconnection
     socket.on('disconnect', (reason) => {
@@ -144,5 +146,10 @@ export const emitToAdmins = (event: string, data: unknown): void => {
 // Broadcast post events to all connected clients (global feed)
 export const emitPostEvent = (event: string, data: unknown): void => {
   io.emit(event, data);
+};
+
+// Emit community events to specific community room
+export const emitCommunityEvent = (communityId: string, event: string, data: unknown): void => {
+  io.to(`community:${communityId}`).emit(event, data);
 };
 

@@ -185,3 +185,65 @@ export interface PaginatedResponse<T> extends ApiResponse<T[]> {
     totalPages: number;
   };
 }
+
+// Community types
+export type CommunityVisibility = 'public' | 'private';
+export type CommunityMemberRole = 'owner' | 'admin' | 'moderator' | 'member';
+export type CommunityMemberStatus = 'active' | 'pending' | 'timeout' | 'softbanned';
+
+export interface Community {
+  _id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  coverImage?: string;
+  ownerId: { _id: string; displayName: string; username?: string; profilePicture?: string };
+  admins: string[];
+  moderators: string[];
+  visibility: CommunityVisibility;
+  rules?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CommunityMember {
+  _id: string;
+  communityId: string | Community;
+  userId: { _id: string; displayName: string; username?: string; profilePicture?: string };
+  role: CommunityMemberRole;
+  status: CommunityMemberStatus;
+  timeoutUntil?: string;
+  joinedAt: string;
+  createdAt: string;
+}
+
+export interface CommunityPostMedia {
+  uploadId: string;
+  type: 'image' | 'video';
+  url: string;
+  filename: string;
+  size: number;
+}
+
+export interface CommunityPost {
+  likes?: string[] | Array<{ _id: string } | string>; // Array of user IDs who liked the post
+  _id: string;
+  communityId: string | Community;
+  authorId: { _id: string; displayName: string; username?: string; profilePicture?: string };
+  content: string;
+  media: CommunityPostMedia[];
+  isPinned: boolean;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CommunityComment {
+  _id: string;
+  postId: string;
+  authorId: { _id: string; displayName: string; username?: string; profilePicture?: string };
+  content: string;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}

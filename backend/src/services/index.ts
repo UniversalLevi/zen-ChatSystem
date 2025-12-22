@@ -12,4 +12,12 @@ export { EmailService } from './EmailService';
 export { PostService } from './PostService';
 export { CommentService } from './CommentService';
 export { UploadService } from './UploadService';
+export { CommunityService } from './CommunityService';
+export { CommunityMemberService } from './CommunityMemberService';
+export { CommunityPostService } from './CommunityPostService';
+export { CommunityCommentService } from './CommunityCommentService';
+export { CommunityModerationService } from './CommunityModerationService';
+export { CourseService } from './CourseService';
+export { LessonService } from './LessonService';
+export { LessonProgressService } from './LessonProgressService';
 

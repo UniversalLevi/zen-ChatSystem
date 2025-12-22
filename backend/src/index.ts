@@ -128,6 +128,14 @@ app.get('/uploads/:type/:filename', (req, res, next) => {
 // Routes
 app.use('/api', routes);
 
+// Log registered routes in development
+if (config.nodeEnv === 'development') {
+  log.info('API routes registered', {
+    communities: '/api/communities',
+    communitiesTest: '/api/communities/test',
+  });
+}
+
 // Error handler
 app.use(errorHandler);
 

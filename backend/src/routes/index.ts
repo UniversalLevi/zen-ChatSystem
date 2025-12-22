@@ -9,6 +9,12 @@ import uploadRoutes from './uploadRoutes';
 import dmRoutes from './dmRoutes';
 import postRoutes from './postRoutes';
 import commentRoutes from './commentRoutes';
+import communityRoutes from './communityRoutes';
+import communityMemberRoutes from './communityMemberRoutes';
+import communityPostRoutes from './communityPostRoutes';
+import communityCommentRoutes from './communityCommentRoutes';
+import communityModerationRoutes from './communityModerationRoutes';
+import courseRoutes from './courseRoutes';
 
 const router = Router();
 
@@ -22,6 +28,12 @@ router.use('/uploads', uploadRoutes);
 router.use('/dm', dmRoutes);
 router.use('/posts', postRoutes);
 router.use('/comments', commentRoutes);
+router.use('/communities', communityRoutes);
+router.use('/communities', communityMemberRoutes);
+router.use('/communities', communityPostRoutes);
+router.use('/communities', communityCommentRoutes);
+router.use('/communities', communityModerationRoutes);
+router.use('/communities', courseRoutes);
 
 // Health check
 router.get('/health', (req, res) => {

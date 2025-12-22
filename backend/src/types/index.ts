@@ -7,6 +7,9 @@ export type BanType = 'soft' | 'hard';
 export type ChatType = 'public' | 'user_dm' | 'admin_dm' | 'mentorship' | 'admin_internal';
 export type MessageType = 'user' | 'system';
 export type MentorshipStatus = 'scheduled' | 'active' | 'paused' | 'ended';
+export type CommunityVisibility = 'public' | 'private';
+export type CommunityMemberRole = 'owner' | 'admin' | 'moderator' | 'member';
+export type CommunityMemberStatus = 'active' | 'timeout' | 'softbanned';
 
 export type AuditAction = 
   | 'message_deleted' 

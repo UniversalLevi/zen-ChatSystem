@@ -110,7 +110,10 @@ class ApiClient {
           throw new Error(data.error || 'Authentication failed');
         }
       }
-      throw new Error(data.error || 'Request failed');
+      // Preserve status code in error
+      const error: any = new Error(data.error || 'Request failed');
+      error.response = { status: response.status, data };
+      throw error;
     }
 
     return data;
@@ -579,6 +582,250 @@ class ApiClient {
 
   async getPostStats() {
     return this.request<ApiResponse<{ totalPosts: number }>>('/posts/stats');
+  }
+
+  // Communities
+  async createCommunity(data: { name: string; description?: string; coverImage?: string; visibility?: string; rules?: string }) {
+    return this.request<ApiResponse<import('@/types').Community>>('/communities', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getCommunities(page = 1, limit = 20, filters?: { visibility?: string; search?: string; ownerId?: string }) {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (filters?.visibility) params.set('visibility', filters.visibility);
+    if (filters?.search) params.set('search', filters.search);
+    if (filters?.ownerId) params.set('ownerId', filters.ownerId);
+    return this.request<PaginatedResponse<import('@/types').Community>>(`/communities?${params}`);
+  }
+
+  async getCommunityBySlug(slug: string) {
+    return this.request<ApiResponse<import('@/types').Community>>(`/communities/${slug}`);
+  }
+
+  async getCommunityById(id: string) {
+    return this.request<ApiResponse<import('@/types').Community>>(`/communities/id/${id}`);
+  }
+
+  async updateCommunity(id: string, data: { name?: string; description?: string; coverImage?: string; visibility?: string; rules?: string; autoApprove?: boolean }) {
+    // Convert coverImage URL if it's a relative path
+    const processedData = { ...data };
+    if (processedData.coverImage && processedData.coverImage.startsWith('/') && !processedData.coverImage.startsWith('http')) {
+      // Convert relative URL to absolute
+      const apiUrl = getApiUrlDynamic();
+      processedData.coverImage = `${apiUrl}${processedData.coverImage}`;
+    }
+    
+    return this.request<ApiResponse<import('@/types').Community>>(`/communities/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(processedData),
+    });
+  }
+
+  async deleteCommunity(id: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/communities/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // Community Members
+  async joinCommunity(id: string) {
+    return this.request<ApiResponse<import('@/types').CommunityMember>>(`/communities/${id}/join`, {
+      method: 'POST',
+    });
+  }
+
+  async leaveCommunity(id: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/communities/${id}/leave`, {
+      method: 'POST',
+    });
+  }
+
+  async getCommunityMembers(id: string, page = 1, limit = 50, filters?: { role?: string; status?: string; search?: string }) {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    if (filters?.role) params.set('role', filters.role);
+    if (filters?.status) params.set('status', filters.status);
+    if (filters?.search) params.set('search', filters.search);
+    return this.request<PaginatedResponse<import('@/types').CommunityMember>>(`/communities/${id}/members?${params}`);
+  }
+
+  async approveJoinRequest(communityId: string, userId: string) {
+    return this.request<ApiResponse<import('@/types').CommunityMember>>(`/communities/${communityId}/members/${userId}/approve`, {
+      method: 'POST',
+    });
+  }
+
+  async rejectJoinRequest(communityId: string, userId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/communities/${communityId}/members/${userId}/reject`, {
+      method: 'POST',
+    });
+  }
+
+  async getPendingJoinRequests(communityId: string) {
+    return this.request<ApiResponse<import('@/types').CommunityMember[]>>(`/communities/${communityId}/members/pending`);
+  }
+
+  async updateMemberRole(id: string, userId: string, role: string) {
+    return this.request<ApiResponse<import('@/types').CommunityMember>>(`/communities/${id}/members/${userId}/role`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    });
+  }
+
+  // Community Posts
+  async createCommunityPost(communityId: string, content: string, files?: File[]) {
+    const formData = new FormData();
+    formData.append('content', content);
+    if (files) {
+      files.forEach((file) => formData.append('media', file));
+    }
+
+    const apiUrl = getApiUrlDynamic();
+    const url = `${apiUrl}/api/communities/${communityId}/posts`;
+    
+    const headers: Record<string, string> = {};
+    if (this.accessToken) {
+      headers['Authorization'] = `Bearer ${this.accessToken}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.error || 'Failed to create post');
+    }
+
+    return data;
+  }
+
+  async getCommunityPosts(communityId: string, cursor?: string, limit = 20) {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (cursor) params.set('cursor', cursor);
+    return this.request<ApiResponse<{ data: import('@/types').CommunityPost[]; nextCursor: string | null }>>(`/communities/${communityId}/posts?${params}`);
+  }
+
+  async getCommunityPost(postId: string) {
+    return this.request<ApiResponse<import('@/types').CommunityPost>>(`/communities/posts/${postId}`);
+  }
+
+  async updateCommunityPost(postId: string, content: string) {
+    return this.request<ApiResponse<import('@/types').CommunityPost>>(`/communities/posts/${postId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  async deleteCommunityPost(postId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/communities/posts/${postId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async pinCommunityPost(postId: string) {
+    return this.request<ApiResponse<import('@/types').CommunityPost>>(`/communities/posts/${postId}/pin`, {
+      method: 'POST',
+    });
+  }
+
+  async likeCommunityPost(postId: string) {
+    return this.request<ApiResponse<import('@/types').CommunityPost>>(`/communities/posts/${postId}/like`, {
+      method: 'POST',
+    });
+  }
+
+  // Community Comments
+  async createCommunityComment(postId: string, content: string) {
+    return this.request<ApiResponse<import('@/types').CommunityComment>>(`/communities/posts/${postId}/comments`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    });
+  }
+
+  async getCommunityComments(postId: string, page = 1, limit = 50) {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    return this.request<PaginatedResponse<import('@/types').CommunityComment>>(`/communities/posts/${postId}/comments?${params}`);
+  }
+
+  async deleteCommunityComment(commentId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/communities/comments/${commentId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async uploadImage(formData: FormData) {
+    const apiUrl = getApiUrlDynamic();
+    const url = `${apiUrl}/api/uploads`;
+    
+    const headers: Record<string, string> = {};
+    if (this.accessToken) {
+      headers['Authorization'] = `Bearer ${this.accessToken}`;
+    }
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ message: 'Upload failed' }));
+      throw new Error(error.message || 'Upload failed');
+    }
+
+    return response.json();
+  }
+
+  // Community Courses
+  async getCommunityCourses(communityId: string) {
+    return this.request<ApiResponse<any[]>>(`/communities/${communityId}/courses`);
+  }
+
+  async createCommunityCourse(communityId: string, data: { title: string; description?: string; isPublished?: boolean }) {
+    return this.request<ApiResponse<any>>(`/communities/${communityId}/courses`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteCommunityCourse(courseId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/communities/courses/${courseId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async getCourseLessons(courseId: string) {
+    return this.request<ApiResponse<any[]>>(`/communities/courses/${courseId}/lessons`);
+  }
+
+  async createCourseLesson(courseId: string, data: { title: string; content?: string; videoUrl?: string; order?: number }) {
+    return this.request<ApiResponse<any>>(`/communities/courses/${courseId}/lessons`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async updateCourseLesson(lessonId: string, data: { title?: string; content?: string; videoUrl?: string; order?: number }) {
+    return this.request<ApiResponse<any>>(`/communities/lessons/${lessonId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async deleteCourseLesson(lessonId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/communities/lessons/${lessonId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async completeLesson(lessonId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/communities/lessons/${lessonId}/complete`, {
+      method: 'POST',
+    });
   }
 }
 
