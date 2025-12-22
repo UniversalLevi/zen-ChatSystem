@@ -19,14 +19,9 @@ export const moderate = async (
       userRole
     );
 
-    const populated = await moderationLog
-      .populate('targetUserId', 'displayName username profilePicture')
-      .populate('moderatorId', 'displayName username profilePicture')
-      .populate('communityId', 'name slug');
-
     res.json({
       success: true,
-      data: populated,
+      data: moderationLog,
     });
   } catch (error) {
     next(error);

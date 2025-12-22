@@ -111,6 +111,11 @@ export class CommunityModerationService {
       action: payload.action,
     });
 
+    // Populate before returning
+    await moderationLog.populate('targetUserId', 'displayName username profilePicture');
+    await moderationLog.populate('moderatorId', 'displayName username profilePicture');
+    await moderationLog.populate('communityId', 'name slug');
+
     return moderationLog;
   }
 

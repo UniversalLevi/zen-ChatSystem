@@ -10,6 +10,7 @@ export interface CreateCommunityPayload {
   coverImage?: string;
   visibility?: CommunityVisibility;
   rules?: string;
+  autoApprove?: boolean;
 }
 
 export interface UpdateCommunityPayload {
