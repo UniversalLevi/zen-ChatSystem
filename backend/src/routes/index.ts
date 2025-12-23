@@ -15,6 +15,7 @@ import communityPostRoutes from './communityPostRoutes';
 import communityCommentRoutes from './communityCommentRoutes';
 import communityModerationRoutes from './communityModerationRoutes';
 import courseRoutes from './courseRoutes';
+import paymentRoutes from './paymentRoutes';
 
 const router = Router();
 
@@ -34,6 +35,7 @@ router.use('/communities', communityPostRoutes);
 router.use('/communities', communityCommentRoutes);
 router.use('/communities', communityModerationRoutes);
 router.use('/communities', courseRoutes);
+router.use('/communities', paymentRoutes);
 
 // Health check
 router.get('/health', (req, res) => {

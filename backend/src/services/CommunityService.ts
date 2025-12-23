@@ -11,6 +11,9 @@ export interface CreateCommunityPayload {
   visibility?: CommunityVisibility;
   rules?: string;
   autoApprove?: boolean;
+  isPaid?: boolean;
+  price?: number;
+  currency?: string;
 }
 
 export interface UpdateCommunityPayload {
@@ -20,6 +23,9 @@ export interface UpdateCommunityPayload {
   visibility?: CommunityVisibility;
   rules?: string;
   autoApprove?: boolean;
+  isPaid?: boolean;
+  price?: number;
+  currency?: string;
 }
 
 export class CommunityService {
@@ -69,6 +75,11 @@ export class CommunityService {
     const baseSlug = this.generateSlug(payload.name);
     const slug = await this.ensureUniqueSlug(baseSlug);
 
+    // Validate payment fields if isPaid is true
+    if (payload.isPaid && (!payload.price || payload.price <= 0)) {
+      throw new BadRequestError('Price is required for paid communities', 'PRICE_REQUIRED');
+    }
+
     // Create community
     const community = await Community.create({
       name: payload.name.trim(),
@@ -81,6 +92,9 @@ export class CommunityService {
       moderators: [],
       visibility: payload.visibility || 'public',
       rules: payload.rules?.trim(),
+      isPaid: payload.isPaid ?? false,
+      price: payload.isPaid ? payload.price : undefined,
+      currency: payload.currency || 'INR',
     });
 
     // Create owner membership
@@ -206,6 +220,34 @@ export class CommunityService {
       community.rules = payload.rules?.trim();
     }
 
+    // Handle payment fields
+    if (payload.isPaid !== undefined) {
+      // Only allow paid communities for private communities
+      if (payload.isPaid && community.visibility !== 'private') {
+        throw new BadRequestError('Paid communities can only be private', 'PAID_MUST_BE_PRIVATE');
+      }
+      community.isPaid = payload.isPaid;
+      
+      // If disabling paid, clear price
+      if (!payload.isPaid) {
+        community.price = undefined;
+      }
+    }
+
+    if (payload.price !== undefined) {
+      if (payload.isPaid !== undefined && payload.isPaid && payload.price <= 0) {
+        throw new BadRequestError('Price must be greater than 0 for paid communities', 'INVALID_PRICE');
+      }
+      if (community.isPaid && payload.price <= 0) {
+        throw new BadRequestError('Price must be greater than 0 for paid communities', 'INVALID_PRICE');
+      }
+      community.price = payload.isPaid || community.isPaid ? payload.price : undefined;
+    }
+
+    if (payload.currency !== undefined) {
+      community.currency = payload.currency;
+    }
+
     await community.save();
 
     log.info('Community updated', {
@@ -248,12 +290,18 @@ export class CommunityService {
       return true;
     }
 
-    // All communities (public, private) require membership to view content
+    // Private communities can be viewed by anyone (to show "Request to Join" button)
+    // But content access requires membership
+    if (community.visibility === 'private') {
+      return true;
+    }
+
+    // Public communities require active membership to view
     if (!userId) {
       return false;
     }
 
-    // Check membership
+    // Check membership for public communities
     const member = await CommunityMember.findOne({
       communityId: community._id,
       userId: new Types.ObjectId(userId),

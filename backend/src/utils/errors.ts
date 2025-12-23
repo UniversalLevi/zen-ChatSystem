@@ -49,3 +49,9 @@ export class TooManyRequestsError extends AppError {
   }
 }
 
+export class PaymentRequiredError extends AppError {
+  constructor(message: string = 'Payment required to join this community', code: string = 'PAYMENT_REQUIRED') {
+    super(message, 402, code);
+  }
+}
+

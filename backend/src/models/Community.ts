@@ -14,6 +14,9 @@ export interface ICommunity extends Document {
   visibility: CommunityVisibility;
   rules?: string;
   autoApprove: boolean;
+  isPaid: boolean;
+  price?: number;
+  currency: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -76,6 +79,29 @@ const communitySchema = new Schema<ICommunity>(
     autoApprove: {
       type: Boolean,
       default: false,
+    },
+    isPaid: {
+      type: Boolean,
+      default: false,
+    },
+    price: {
+      type: Number,
+      min: 0,
+      validate: {
+        validator: function(this: ICommunity, value: number | undefined) {
+          // Price is required if isPaid is true
+          if (this.isPaid) {
+            return value !== undefined && value > 0;
+          }
+          return true;
+        },
+        message: 'Price is required when community is paid',
+      },
+    },
+    currency: {
+      type: String,
+      enum: ['INR', 'USD', 'EUR'],
+      default: 'INR',
     },
   },
   {

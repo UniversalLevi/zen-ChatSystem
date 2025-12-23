@@ -86,12 +86,20 @@ export const useAuthStore = create<AuthState>((set) => ({
       set({ isLoading: true });
       const response = await api.getMe();
       
-      if (response.data) {
+      if (response.success && response.data) {
         set({
           user: response.data,
           isAuthenticated: true,
           isLoading: false,
           accessToken: api.getAccessToken(),
+        });
+      } else {
+        // Not authenticated or error response
+        set({
+          user: null,
+          isAuthenticated: false,
+          isLoading: false,
+          accessToken: null,
         });
       }
     } catch {

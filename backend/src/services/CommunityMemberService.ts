@@ -1,9 +1,10 @@
 import { Types } from 'mongoose';
 import { CommunityMember, ICommunityMember, Community, User } from '../models';
 import { CommunityMemberRole, CommunityMemberStatus } from '../types';
-import { NotFoundError, BadRequestError, ForbiddenError } from '../utils/errors';
+import { NotFoundError, BadRequestError, ForbiddenError, PaymentRequiredError } from '../utils/errors';
 import { log } from '../utils/logger';
 import { CommunityService } from './CommunityService';
+import { PaymentService } from './PaymentService';
 
 export class CommunityMemberService {
   static async getMembership(
@@ -53,18 +54,48 @@ export class CommunityMemberService {
       }
     }
 
-    // Check visibility for private communities
-    const isPrivate = community.visibility === 'private';
-    const initialStatus = isPrivate && !community.autoApprove ? 'pending' : 'active';
+    // Check if community is paid and verify payment
+    if (community.isPaid) {
+      const payment = await PaymentService.getUserPaymentsForCommunity(communityId, userId);
+      if (!payment || payment.status !== 'completed') {
+        throw new PaymentRequiredError(
+          'Payment required to join this community',
+          'PAYMENT_REQUIRED'
+        );
+      }
+    }
 
-    // Create membership
-    const membership = await CommunityMember.create({
-      communityId: community._id,
-      userId: new Types.ObjectId(userId),
-      role: 'member',
-      status: initialStatus,
-      joinedAt: new Date(),
-    });
+    // Check visibility for private communities
+    // For paid communities, always auto-approve (payment = approval)
+    // For non-paid private communities, check autoApprove setting
+    const isPrivate = community.visibility === 'private';
+    const initialStatus = (isPrivate && !community.isPaid && !community.autoApprove) ? 'pending' : 'active';
+
+    // Create membership - handle duplicate key error gracefully
+    let membership: ICommunityMember;
+    try {
+      membership = await CommunityMember.create({
+        communityId: community._id,
+        userId: new Types.ObjectId(userId),
+        role: 'member',
+        status: initialStatus,
+        joinedAt: new Date(),
+      });
+    } catch (error: any) {
+      // If duplicate key error (membership already exists), fetch existing membership
+      if (error.code === 11000 || error.code === 'E11000') {
+        const existingMembership = await this.getMembership(communityId, userId);
+        if (existingMembership) {
+          // Update status if it was pending and should be active
+          if (existingMembership.status === 'pending' && initialStatus === 'active') {
+            existingMembership.status = 'active';
+            await existingMembership.save();
+          }
+          return existingMembership;
+        }
+      }
+      throw error;
+    }
 
     log.info(isPrivate && !community.autoApprove ? 'User requested to join community' : 'User joined community', {
       communityId: community._id.toString(),

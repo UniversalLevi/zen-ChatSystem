@@ -20,4 +20,5 @@ export { CommunityModerationService } from './CommunityModerationService';
 export { CourseService } from './CourseService';
 export { LessonService } from './LessonService';
 export { LessonProgressService } from './LessonProgressService';
+export { PaymentService } from './PaymentService';
 

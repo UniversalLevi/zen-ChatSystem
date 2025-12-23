@@ -56,6 +56,9 @@ export const createCommunitySchema = z.object({
       z.string().max(5000).optional()
     ),
     autoApprove: z.boolean().optional(),
+    isPaid: z.boolean().optional(),
+    price: z.number().min(0).optional(),
+    currency: z.enum(['INR', 'USD', 'EUR']).optional(),
   }),
 });
 
@@ -79,6 +82,9 @@ export const updateCommunitySchema = z.object({
       z.string().max(5000).optional()
     ),
     autoApprove: z.boolean().optional(),
+    isPaid: z.boolean().optional(),
+    price: z.number().min(0).optional(),
+    currency: z.enum(['INR', 'USD', 'EUR']).optional(),
   }),
 });
 

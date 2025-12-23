@@ -202,6 +202,10 @@ export interface Community {
   moderators: string[];
   visibility: CommunityVisibility;
   rules?: string;
+  isPaid?: boolean;
+  price?: number;
+  currency?: 'INR' | 'USD' | 'EUR';
+  autoApprove?: boolean;
   createdAt: string;
   updatedAt?: string;
 }
@@ -246,4 +250,26 @@ export interface CommunityComment {
   isDeleted: boolean;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface Payment {
+  _id: string;
+  communityId: string | Community;
+  userId: string | { _id: string; displayName: string; username?: string; profilePicture?: string };
+  razorpayOrderId: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+  amount: number;
+  currency: 'INR' | 'USD' | 'EUR';
+  status: 'pending' | 'completed' | 'failed';
+  paidAt?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface PaymentOrder {
+  orderId: string;
+  amount: number;
+  currency: string;
+  keyId: string;
 }

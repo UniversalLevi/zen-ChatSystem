@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuthStore } from '@/stores/authStore';
 import { api } from '@/lib/api';
 import { Community, CommunityPost } from '@/types';
-import { Loader2, Settings, Plus, Upload, UserPlus, Check, X, Heart, MessageCircle, Edit, Trash2, MoreVertical } from 'lucide-react';
+import { Loader2, Settings, Plus, Upload, UserPlus, Check, X, Heart, MessageCircle, Edit, Trash2, MoreVertical, LogOut } from 'lucide-react';
 import Link from 'next/link';
 
 // Helper to get API URL for image conversion
@@ -29,6 +29,27 @@ function getApiUrlForImages(): string {
   
   // For production/Cloudflare, use current origin (assuming API is on same domain)
   return currentOrigin;
+}
+
+// Helper to fix image URLs
+function fixImageUrl(imgUrl: string | undefined | null): string {
+  if (!imgUrl) return '';
+  
+  // If already a full URL, return as is (unless it's localhost:3000 which is wrong)
+  if (imgUrl.startsWith('http://') || imgUrl.startsWith('https://')) {
+    // Fix incorrect localhost:3000 URLs
+    if (imgUrl.includes('localhost:3000')) {
+      return imgUrl.replace('localhost:3000', getApiUrlForImages().replace('http://', '').replace('https://', ''));
+    }
+    return imgUrl;
+  }
+  
+  // If it's a relative path, prepend API URL
+  if (imgUrl.startsWith('/')) {
+    return `${getApiUrlForImages()}${imgUrl}`;
+  }
+  
+  return imgUrl;
 }
 
 export default function CommunityPage() {
@@ -56,10 +77,22 @@ export default function CommunityPage() {
   const [expandedComments, setExpandedComments] = useState<Set<string>>(new Set());
   const [comments, setComments] = useState<Record<string, any[]>>({});
   const [commentInputs, setCommentInputs] = useState<Record<string, string>>({});
+  const [hasPaid, setHasPaid] = useState(false);
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
+  const [membershipStatus, setMembershipStatus] = useState<'none' | 'pending' | 'active'>('none');
+  const [showRequestModal, setShowRequestModal] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     checkAuth();
+    
+    // Load Razorpay script
+    if (typeof window !== 'undefined' && !(window as any).Razorpay) {
+      const script = document.createElement('script');
+      script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+      script.async = true;
+      document.body.appendChild(script);
+    }
   }, [checkAuth]);
 
   useEffect(() => {
@@ -73,6 +106,12 @@ export default function CommunityPage() {
       loadCommunity();
     }
   }, [mounted, isAuthenticated, slug]);
+
+  useEffect(() => {
+    if (community && user) {
+      checkMembership();
+    }
+  }, [community?._id, user?._id]);
 
   useEffect(() => {
     if (community && !accessDenied && (isMember || isAdmin)) {
@@ -94,8 +133,24 @@ export default function CommunityPage() {
   useEffect(() => {
     if (community && !accessDenied) {
       checkMembership();
+      if (community.isPaid && user) {
+        checkPaymentStatus();
+      }
     }
-  }, [community, accessDenied]);
+  }, [community, accessDenied, user]);
+
+  const checkPaymentStatus = async () => {
+    if (!community || !user) return;
+    try {
+      const response = await api.getPaymentHistory(community._id);
+      if (response.success && response.data) {
+        const completedPayment = response.data.find((p: any) => p.status === 'completed');
+        setHasPaid(!!completedPayment);
+      }
+    } catch (error) {
+      console.error('Failed to check payment status:', error);
+    }
+  };
 
   // Reload posts when tab changes to feed
   useEffect(() => {
@@ -124,22 +179,49 @@ export default function CommunityPage() {
       setError(null);
       setAccessDenied(false);
       const response = await api.getCommunityBySlug(slug);
-      if (response.success && response.data) {
+      // Handle both success and accessDenied cases
+      if (response.data) {
         setCommunity(response.data);
+        // If the slug in the URL doesn't match the actual slug, redirect to correct one
+        if (response.data.slug && response.data.slug !== slug) {
+          router.replace(`/communities/${response.data.slug}`);
+          return;
+        }
+        // If accessDenied flag is set, mark as access denied
+        if ((response as any).accessDenied || !response.success) {
+          setAccessDenied(true);
+        }
+        // After loading community, check membership
+        if (user) {
+          await checkMembership();
+        }
       } else {
         setError('Community not found');
       }
     } catch (error: any) {
-      console.error('Failed to load community:', error);
+      // Suppress console error for expected 403 (access denied), 401, and 404 errors
+      // These are handled gracefully by the UI
+      if (error.response?.status !== 403 && error.response?.status !== 401 && error.response?.status !== 404) {
+        console.error('Failed to load community:', error);
+      }
       // Check if it's a 401 (not authenticated)
       if (error.response?.status === 401 || error.message?.includes('No token') || error.message?.includes('Unauthorized')) {
         setError('Please log in to view this community');
+        return;
+      }
+      // Check if it's a 404 (community not found)
+      if (error.response?.status === 404) {
+        setError('Community not found');
         return;
       }
       // Check if it's a 403 with data (access denied but community exists)
       if (error.response?.status === 403 && error.response?.data?.data) {
         setCommunity(error.response.data.data);
         setAccessDenied(true);
+        // Check membership status after setting community
+        if (user) {
+          await checkMembership();
+        }
       } else if (error.message?.includes('403') || error.message?.includes('access')) {
         // Try to get community data anyway
         try {
@@ -147,6 +229,9 @@ export default function CommunityPage() {
           if (retryResponse.data) {
             setCommunity(retryResponse.data);
             setAccessDenied(true);
+            if (user) {
+              await checkMembership();
+            }
           }
         } catch {
           // Check if it's a 404 (community doesn't exist)
@@ -180,23 +265,33 @@ export default function CommunityPage() {
           if (userMembership.status === 'active') {
             setIsMember(true);
             setMemberRole(userMembership.role);
+            setMembershipStatus('active');
             setIsAdmin(userMembership.role === 'admin' || userMembership.role === 'owner' || user?.role === 'ADMIN');
+            setAccessDenied(false);
           } else if (userMembership.status === 'pending') {
             setIsMember(false);
             setMemberRole('pending');
+            setMembershipStatus('pending');
             setIsAdmin(false);
+            setAccessDenied(true); // Block access if pending
           } else {
             setIsMember(false);
+            setMembershipStatus('none');
             setIsAdmin(user?.role === 'ADMIN');
+            setAccessDenied(true);
           }
         } else {
           setIsMember(false);
+          setMembershipStatus('none');
           setIsAdmin(user?.role === 'ADMIN');
+          setAccessDenied(true);
         }
       }
     } catch (error) {
       console.error('Failed to check membership:', error);
       setIsMember(false);
+      setMembershipStatus('none');
+      setAccessDenied(true);
     }
   };
 
@@ -205,7 +300,9 @@ export default function CommunityPage() {
     try {
       const response = await api.getCommunityMembers(community._id, 1, 100);
       if (response.success && response.data) {
-        setMembers(response.data);
+        // Filter out pending members - they should only appear in pending requests
+        const activeMembers = response.data.filter((m: any) => m.status === 'active');
+        setMembers(activeMembers);
       }
     } catch (error) {
       console.error('Failed to load members:', error);
@@ -219,8 +316,10 @@ export default function CommunityPage() {
       if (response.success && response.data) {
         setPendingRequests(response.data);
       }
-    } catch (error) {
-      console.error('Failed to load pending requests:', error);
+    } catch (error: any) {
+      // Suppress 404 errors for pending requests endpoint (no pending requests)
+      // Silently handle - no console error needed
+      setPendingRequests([]);
     }
   };
 
@@ -265,18 +364,135 @@ export default function CommunityPage() {
     }
   };
 
+  const handlePayment = async () => {
+    if (!community || !community.isPaid || !community.price) {
+      showNotification('Payment information is not available for this community', 'error');
+      return;
+    }
+    
+    setIsProcessingPayment(true);
+    try {
+      // Create payment order
+      const orderResponse = await api.createPaymentOrder(community._id);
+      if (!orderResponse.success || !orderResponse.data) {
+        const errorMessage = orderResponse.error || 'Failed to create payment order';
+        throw new Error(errorMessage);
+      }
+
+      const order = orderResponse.data;
+      const razorpayKeyId = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || order.keyId;
+
+      // Check if Razorpay is loaded
+      if (typeof window === 'undefined' || !(window as any).Razorpay) {
+        throw new Error('Razorpay SDK not loaded');
+      }
+
+      const Razorpay = (window as any).Razorpay;
+      
+      const options = {
+        key: razorpayKeyId,
+        amount: order.amount * 100, // Convert to paise
+        currency: order.currency,
+        name: community.name,
+        description: `Join ${community.name}`,
+        order_id: order.orderId,
+        handler: async (response: any) => {
+          try {
+            // Verify payment
+            const verifyResponse = await api.verifyPayment(
+              community._id,
+              response.razorpay_order_id,
+              response.razorpay_payment_id,
+              response.razorpay_signature
+            );
+
+            if (verifyResponse.success) {
+              setHasPaid(true);
+              setIsMember(true);
+              setAccessDenied(false);
+              setMembershipStatus('active');
+              showNotification('Payment successful! You have been added to the community.', 'success');
+              // Payment verification already creates membership, just reload
+              await loadCommunity();
+              await checkMembership();
+              // Reload posts and members after membership check
+              setTimeout(async () => {
+                await checkMembership();
+                await loadPosts();
+                await loadMembers();
+              }, 500);
+            } else {
+              throw new Error('Payment verification failed');
+            }
+          } catch (error: any) {
+            showNotification(error?.message || 'Payment verification failed', 'error');
+          } finally {
+            setIsProcessingPayment(false);
+          }
+        },
+        prefill: {
+          name: user?.displayName || '',
+          email: user?.email || '',
+          contact: user?.phone || '',
+        },
+        theme: {
+          color: '#D97706', // Copper color
+        },
+        modal: {
+          ondismiss: () => {
+            setIsProcessingPayment(false);
+          },
+        },
+      };
+
+      const razorpay = new Razorpay(options);
+      razorpay.open();
+    } catch (error: any) {
+      // Extract error message from response if available
+      let errorMessage = 'Failed to initiate payment';
+      if (error?.response?.data?.error) {
+        errorMessage = error.response.data.error;
+      } else if (error?.message) {
+        errorMessage = error.message;
+      }
+      showNotification(errorMessage, 'error');
+      setIsProcessingPayment(false);
+    }
+  };
+
   const handleRequestJoin = async () => {
     if (!community) return;
     try {
       const response = await api.joinCommunity(community._id);
       if (response.success) {
-        setIsMember(true);
-        setAccessDenied(false);
-        showNotification('Join request sent successfully!', 'success');
-        await loadCommunity();
-        await checkMembership();
+        const membership = response.data;
+        
+        // Check if auto-approved (status is active)
+        if (membership && membership.status === 'active') {
+          setIsMember(true);
+          setAccessDenied(false);
+          setMembershipStatus('active');
+          showNotification('Successfully joined the community!', 'success');
+          await loadCommunity();
+          await checkMembership();
+        } else {
+          // Pending approval
+          setIsMember(false);
+          setAccessDenied(true);
+          setMembershipStatus('pending');
+          setShowRequestModal(true);
+          showNotification('Join request submitted! Waiting for admin approval.', 'info');
+          await checkMembership();
+        }
       }
     } catch (error: any) {
+      if (error?.message?.includes('PAYMENT_REQUIRED') || error?.message?.includes('Payment required')) {
+        // Payment required - show payment button
+        if (community.isPaid) {
+          // Don't show error, just don't join
+          return;
+        }
+      }
       showNotification(error?.message || 'Failed to request join', 'error');
     }
   };
@@ -359,6 +575,50 @@ export default function CommunityPage() {
     }
   };
 
+  const handleDeleteCommunity = async () => {
+    if (!community) return;
+    
+    const confirmMessage = `Are you sure you want to delete "${community.name}"? This action cannot be undone and will permanently delete the community, all posts, members, and courses.`;
+    if (!confirm(confirmMessage)) {
+      return;
+    }
+
+    try {
+      const response = await api.deleteCommunity(community._id);
+      if (response.success) {
+        showNotification('Community deleted successfully', 'success');
+        // Redirect to communities list after a short delay
+        setTimeout(() => {
+          router.push('/communities');
+        }, 1500);
+      }
+    } catch (error: any) {
+      showNotification(error?.message || 'Failed to delete community', 'error');
+    }
+  };
+
+  const handleLeaveCommunity = async () => {
+    if (!community) return;
+    
+    const confirmMessage = `Are you sure you want to leave "${community.name}"? You will need to request to join again if it's a private community.`;
+    if (!confirm(confirmMessage)) {
+      return;
+    }
+
+    try {
+      const response = await api.leaveCommunity(community._id);
+      if (response.success) {
+        showNotification('Left community successfully', 'success');
+        // Redirect to communities list after a short delay
+        setTimeout(() => {
+          router.push('/communities');
+        }, 1500);
+      }
+    } catch (error: any) {
+      showNotification(error?.message || 'Failed to leave community', 'error');
+    }
+  };
+
   if (!mounted || isLoading || !isAuthenticated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-charcoal-950">
@@ -406,27 +666,19 @@ export default function CommunityPage() {
 
   if (!community) return null;
 
-  // Show access denied UI for private communities
+  // Show access denied UI for communities requiring membership
   if (accessDenied && !isMember) {
+    const isPublic = community.visibility === 'public';
+    const isPrivate = community.visibility === 'private';
+    const isPending = membershipStatus === 'pending';
+    
     return (
       <div className="min-h-screen bg-charcoal-950">
         <div className="bg-charcoal-900 border-b border-charcoal-700">
           {community.coverImage && (
             <div className="h-48 w-full">
               <img
-                src={(() => {
-                  let imgUrl = community.coverImage;
-                  if (imgUrl) {
-                    if (imgUrl.startsWith('/') && !imgUrl.startsWith('//')) {
-                      imgUrl = `${getApiUrlForImages()}${imgUrl}`;
-                    } else if (imgUrl.startsWith('http://localhost:5000')) {
-                      if (typeof window !== 'undefined' && !window.location.origin.includes('localhost')) {
-                        imgUrl = imgUrl.replace('http://localhost:5000', getApiUrlForImages());
-                      }
-                    }
-                  }
-                  return imgUrl;
-                })()}
+                src={fixImageUrl(community.coverImage)}
                 alt={community.name}
                 className="w-full h-full object-cover"
               />
@@ -441,19 +693,81 @@ export default function CommunityPage() {
         </div>
         <div className="max-w-6xl mx-auto px-4 py-12">
           <div className="bg-charcoal-900 border border-charcoal-700 rounded-xl p-8 text-center">
-            <h2 className="text-2xl font-bold text-white mb-4">Private Community</h2>
-            <p className="text-charcoal-400 mb-6">
-              This is a private community. You need to request access to join.
-            </p>
-            <button
-              onClick={handleRequestJoin}
-              className="px-6 py-3 rounded-xl font-medium bg-copper-500 text-charcoal-950 hover:bg-copper-400 transition-colors flex items-center gap-2 mx-auto"
-            >
-              <UserPlus className="w-5 h-5" />
-              Request to Join
-            </button>
+            {isPending ? (
+              <>
+                <h2 className="text-2xl font-bold text-white mb-4">Request Pending</h2>
+                <p className="text-charcoal-400 mb-6">
+                  Your join request has been submitted and is waiting for admin approval.
+                  You'll be able to access the community once your request is approved.
+                </p>
+                <div className="px-6 py-3 rounded-xl font-medium bg-charcoal-800 text-charcoal-300 flex items-center justify-center gap-2 mx-auto max-w-xs">
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  Waiting for Approval...
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="text-2xl font-bold text-white mb-4">
+                  {isPublic ? 'Join to Access' : 'Private Community'}
+                </h2>
+                <p className="text-charcoal-400 mb-6">
+                  {isPublic 
+                    ? 'You need to join this community to view its content.'
+                    : isPrivate && community.isPaid
+                    ? 'This is a paid private community. You need to pay to join.'
+                    : 'This is a private community. You need to request access to join.'}
+                </p>
+                {community.isPaid && community.price ? (
+                  <button
+                    onClick={handlePayment}
+                    disabled={isProcessingPayment}
+                    className="px-6 py-3 rounded-xl font-medium bg-copper-500 text-charcoal-950 hover:bg-copper-400 transition-colors flex items-center gap-2 mx-auto disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {isProcessingPayment ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <UserPlus className="w-5 h-5" />
+                        Pay & Join ({community.currency} {community.price})
+                      </>
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleRequestJoin}
+                    className="px-6 py-3 rounded-xl font-medium bg-copper-500 text-charcoal-950 hover:bg-copper-400 transition-colors flex items-center gap-2 mx-auto"
+                  >
+                    <UserPlus className="w-5 h-5" />
+                    {isPublic ? 'Join Community' : 'Request to Join'}
+                  </button>
+                )}
+              </>
+            )}
           </div>
         </div>
+        
+        {/* Request Submitted Modal */}
+        {showRequestModal && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+            <div className="bg-charcoal-900 border border-charcoal-700 rounded-xl p-8 max-w-md mx-4">
+              <h3 className="text-2xl font-bold text-white mb-4">Request Submitted</h3>
+              <p className="text-charcoal-400 mb-6">
+                {community.autoApprove 
+                  ? 'You have successfully joined the community!'
+                  : 'Your join request has been submitted. You will be notified once an admin approves your request.'}
+              </p>
+              <button
+                onClick={() => setShowRequestModal(false)}
+                className="px-6 py-3 rounded-xl font-medium bg-copper-500 text-charcoal-950 hover:bg-copper-400 transition-colors w-full"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -465,19 +779,7 @@ export default function CommunityPage() {
         {community.coverImage && (
           <div className="h-48 w-full relative group">
             <img
-              src={(() => {
-                let imgUrl = community.coverImage;
-                if (imgUrl) {
-                  if (imgUrl.startsWith('/') && !imgUrl.startsWith('//')) {
-                    imgUrl = `${getApiUrlForImages()}${imgUrl}`;
-                  } else if (imgUrl.startsWith('http://localhost:5000')) {
-                    if (typeof window !== 'undefined' && !window.location.origin.includes('localhost')) {
-                      imgUrl = imgUrl.replace('http://localhost:5000', getApiUrlForImages());
-                    }
-                  }
-                }
-                return imgUrl;
-              })()}
+              src={fixImageUrl(community.coverImage)}
               alt={community.name}
               className="w-full h-full object-cover"
             />
@@ -501,13 +803,35 @@ export default function CommunityPage() {
             </div>
             <div className="flex items-center gap-3">
               {!isMember && memberRole !== 'pending' && (
-                <button
-                  onClick={handleRequestJoin}
-                  className="px-6 py-3 rounded-xl font-medium bg-copper-500 text-charcoal-950 hover:bg-copper-400 transition-colors flex items-center gap-2"
-                >
-                  <UserPlus className="w-5 h-5" />
-                  Join Community
-                </button>
+                <>
+                  {community.isPaid && community.price ? (
+                    <button
+                      onClick={handlePayment}
+                      disabled={isProcessingPayment}
+                      className="px-6 py-3 rounded-xl font-medium bg-copper-500 text-charcoal-950 hover:bg-copper-400 transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      {isProcessingPayment ? (
+                        <>
+                          <Loader2 className="w-5 h-5 animate-spin" />
+                          Processing...
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="w-5 h-5" />
+                          Pay & Join ({community.currency} {community.price})
+                        </>
+                      )}
+                    </button>
+                  ) : (
+                    <button
+                      onClick={handleRequestJoin}
+                      className="px-6 py-3 rounded-xl font-medium bg-copper-500 text-charcoal-950 hover:bg-copper-400 transition-colors flex items-center gap-2"
+                    >
+                      <UserPlus className="w-5 h-5" />
+                      Join Community
+                    </button>
+                  )}
+                </>
               )}
               {memberRole === 'pending' && (
                 <div className="px-6 py-3 rounded-xl font-medium bg-charcoal-800 text-charcoal-300 flex items-center gap-2">
@@ -515,10 +839,39 @@ export default function CommunityPage() {
                   Request Pending
                 </div>
               )}
-              {isAdmin && (
+              {isMember && memberRole !== 'owner' && (
+                <button
+                  onClick={handleLeaveCommunity}
+                  className="px-4 py-2 rounded-xl font-medium bg-red-600 text-white hover:bg-red-700 transition-colors flex items-center gap-2"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Leave Community
+                </button>
+              )}
+              {memberRole === 'owner' && (
+                <>
+                  <button
+                    onClick={() => setShowEditModal(true)}
+                    className="p-2 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 transition-colors"
+                    title="Edit Community"
+                  >
+                    <Settings className="w-5 h-5 text-white" />
+                  </button>
+                  <button
+                    onClick={handleDeleteCommunity}
+                    className="px-4 py-2 rounded-xl font-medium bg-red-600 text-white hover:bg-red-700 transition-colors flex items-center gap-2"
+                    title="Delete Community"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete Community
+                  </button>
+                </>
+              )}
+              {isAdmin && memberRole !== 'owner' && (
                 <button
                   onClick={() => setShowEditModal(true)}
                   className="p-2 rounded-lg bg-charcoal-800 hover:bg-charcoal-700 transition-colors"
+                  title="Edit Community"
                 >
                   <Settings className="w-5 h-5 text-white" />
                 </button>
@@ -577,7 +930,7 @@ export default function CommunityPage() {
                           <div className="w-10 h-10 rounded-full bg-copper-500 flex items-center justify-center">
                             {post.authorId?.profilePicture ? (
                               <img
-                                src={post.authorId.profilePicture}
+                                src={fixImageUrl(post.authorId.profilePicture)}
                                 alt={post.authorId.displayName}
                                 className="w-full h-full rounded-full object-cover"
                               />
@@ -730,7 +1083,7 @@ export default function CommunityPage() {
                                 <div className="w-8 h-8 rounded-full bg-copper-500 flex items-center justify-center flex-shrink-0">
                                   {comment.authorId?.profilePicture ? (
                                     <img
-                                      src={comment.authorId.profilePicture}
+                                      src={fixImageUrl(comment.authorId.profilePicture)}
                                       alt={comment.authorId.displayName}
                                       className="w-full h-full rounded-full object-cover"
                                     />
@@ -789,7 +1142,7 @@ export default function CommunityPage() {
                           <div className="w-10 h-10 rounded-full bg-copper-500 flex items-center justify-center">
                             {request.userId?.profilePicture ? (
                               <img
-                                src={request.userId.profilePicture}
+                                src={fixImageUrl(request.userId.profilePicture)}
                                 alt={request.userId.displayName}
                                 className="w-full h-full rounded-full object-cover"
                               />
@@ -831,7 +1184,7 @@ export default function CommunityPage() {
                       <div className="w-10 h-10 rounded-full bg-copper-500 flex items-center justify-center">
                         {member.userId?.profilePicture ? (
                           <img
-                            src={member.userId.profilePicture}
+                            src={fixImageUrl(member.userId.profilePicture)}
                             alt={member.userId.displayName}
                             className="w-full h-full rounded-full object-cover"
                           />
@@ -918,6 +1271,9 @@ function EditCommunityModal({ community, onClose, onSave }: any) {
     coverImage: community.coverImage || '',
     rules: community.rules || '',
     autoApprove: community.autoApprove || false,
+    isPaid: community.isPaid || false,
+    price: community.price || 0,
+    currency: community.currency || 'INR',
   });
   const [uploading, setUploading] = useState(false);
 
@@ -1000,15 +1356,63 @@ function EditCommunityModal({ community, onClose, onSave }: any) {
             />
           </div>
           {community.visibility === 'private' && (
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={formData.autoApprove}
-                onChange={(e) => setFormData({ ...formData, autoApprove: e.target.checked })}
-                className="w-4 h-4"
-              />
-              <label className="text-white">Auto-approve join requests</label>
-            </div>
+            <>
+              <div className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={formData.autoApprove}
+                  onChange={(e) => setFormData({ ...formData, autoApprove: e.target.checked })}
+                  className="w-4 h-4"
+                />
+                <label className="text-white">Auto-approve join requests</label>
+              </div>
+              <div className="border-t border-charcoal-700 pt-4 mt-4">
+                <h3 className="text-lg font-semibold text-white mb-4">Payment Settings</h3>
+                <div className="flex items-center gap-2 mb-4">
+                  <input
+                    type="checkbox"
+                    checked={formData.isPaid}
+                    onChange={(e) => {
+                      const isPaid = e.target.checked;
+                      setFormData({
+                        ...formData,
+                        isPaid,
+                        price: isPaid ? (formData.price || 0) : 0,
+                      });
+                    }}
+                    className="w-4 h-4"
+                  />
+                  <label className="text-white">Make this a paid community</label>
+                </div>
+                {formData.isPaid && (
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-white mb-2">Price</label>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={formData.price}
+                        onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })}
+                        className="w-full px-4 py-2 bg-charcoal-800 border border-charcoal-700 rounded-lg text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-white mb-2">Currency</label>
+                      <select
+                        value={formData.currency}
+                        onChange={(e) => setFormData({ ...formData, currency: e.target.value as 'INR' | 'USD' | 'EUR' })}
+                        className="w-full px-4 py-2 bg-charcoal-800 border border-charcoal-700 rounded-lg text-white"
+                      >
+                        <option value="INR">INR (Indian Rupees)</option>
+                        <option value="USD">USD (US Dollars)</option>
+                        <option value="EUR">EUR (Euros)</option>
+                      </select>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </>
           )}
           <div className="flex gap-3">
             <button

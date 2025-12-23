@@ -16,4 +16,5 @@ export { ModerationLog, IModerationLog, ModerationAction } from './ModerationLog
 export { Course, ICourse } from './Course';
 export { Lesson, ILesson } from './Lesson';
 export { LessonProgress, ILessonProgress } from './LessonProgress';
+export { Payment, IPayment, PaymentStatus } from './Payment';
 
