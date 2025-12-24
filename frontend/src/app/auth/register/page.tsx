@@ -89,7 +89,7 @@ export default function RegisterPage() {
             <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-copper-500 to-copper-600 flex items-center justify-center shadow-glow-copper">
               <MessageSquare className="w-5 h-5 text-charcoal-950" />
             </div>
-            <span className="text-xl font-semibold text-zinc-100">ZEN</span>
+            <span className="text-xl font-semibold text-zinc-100">Apsox</span>
           </button>
           
           <div className="max-w-md">
@@ -120,7 +120,7 @@ export default function RegisterPage() {
             <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-copper-500 to-copper-600 flex items-center justify-center shadow-glow-copper">
               <MessageSquare className="w-5 h-5 text-charcoal-950" />
             </div>
-            <span className="text-xl font-semibold text-zinc-100">ZEN</span>
+            <span className="text-xl font-semibold text-zinc-100">Apsox</span>
           </button>
 
           <div className="surface-elevated rounded-2xl p-6 sm:p-8">

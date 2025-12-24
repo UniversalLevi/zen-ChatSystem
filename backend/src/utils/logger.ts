@@ -131,7 +131,7 @@ const readableFormat = winston.format.printf((info) => {
 const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || 'info',
   format: logFormat,
-  defaultMeta: { service: 'zen-chat-backend' },
+  defaultMeta: { service: 'apsox-backend' },
   transports: [
     // Write all logs to combined.log
     new winston.transports.File({

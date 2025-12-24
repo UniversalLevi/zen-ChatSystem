@@ -190,7 +190,17 @@ class ApiClient {
   async logout() {
     try {
       await this.request('/auth/logout', { method: 'POST' });
+    } catch (error: any) {
+      // Even if logout fails (e.g., rate limit), clear tokens locally
+      // This ensures users can always log out from the frontend
+      if (error.response?.status === 429 || error.message?.includes('Too many requests')) {
+        console.warn('Logout request rate limited, clearing tokens locally');
+      } else {
+        // For other errors, still log but clear tokens
+        console.error('Logout error:', error);
+      }
     } finally {
+      // Always clear tokens regardless of API response
       this.clearTokens();
     }
   }

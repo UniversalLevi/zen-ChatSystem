@@ -1,8 +1,8 @@
-# ZEN Chat System - Complete Project Information
+# Apsox Chat System - Complete Project Information
 
 ## Project Overview
 
-ZEN Chat System is a comprehensive real-time communication platform built with Node.js/Express/Socket.IO backend (TypeScript) and Next.js frontend. It features role-based access control, communities, mentorship sessions, social media-style posts, courses/lessons, payment integration, and full audit logging.
+Apsox Chat System is a comprehensive real-time communication platform built with Node.js/Express/Socket.IO backend (TypeScript) and Next.js frontend. It features role-based access control, communities, mentorship sessions, social media-style posts, courses/lessons, payment integration, and full audit logging.
 
 ---
 
@@ -46,7 +46,7 @@ ZEN Chat System is a comprehensive real-time communication platform built with N
 ## Project Structure
 
 ```
-ZEN-ChatSystem/
+Apsox-ChatSystem/
 ├── backend/
 │   ├── src/
 │   │   ├── config/              # Configuration files
@@ -736,7 +736,7 @@ PORT=5000
 NODE_ENV=development
 
 # MongoDB
-MONGODB_URI=mongodb://localhost:27017/zen-chat
+MONGODB_URI=mongodb://localhost:27017/apsox
 
 # JWT
 JWT_ACCESS_SECRET=your-super-secret-access-key-change-in-production
@@ -1077,5 +1077,7 @@ For questions or issues, refer to the project repository or create an issue.
 
 **Last Updated**: Generated from codebase analysis
 **Version**: 1.0.0
-**Project Name**: ZEN Chat System
+**Project Name**: Apsox Chat System
+
+
 

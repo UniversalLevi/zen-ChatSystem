@@ -1,6 +1,8 @@
 import rateLimit from 'express-rate-limit';
+import { Request, Response } from 'express';
 import { config } from '../config';
 
+// Rate limiter that skips critical endpoints (logout, refresh)
 export const apiRateLimiter = rateLimit({
   windowMs: config.rateLimit.windowMs,
   max: config.rateLimit.maxRequests,
@@ -11,6 +13,17 @@ export const apiRateLimiter = rateLimit({
   },
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req: Request) => {
+    // Skip rate limiting for critical auth endpoints
+    // Users should always be able to logout and refresh tokens
+    const path = req.path.toLowerCase();
+    return (
+      path === '/api/auth/logout' ||
+      path === '/api/auth/refresh' ||
+      path === '/auth/logout' ||
+      path === '/auth/refresh'
+    );
+  },
 });
 
 export const authRateLimiter = rateLimit({

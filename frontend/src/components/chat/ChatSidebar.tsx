@@ -56,8 +56,16 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
   const isAdmin = user?.role === 'ADMIN';
 
   const handleLogout = async () => {
-    await logout();
-    router.push('/');
+    try {
+      await logout();
+    } catch (error) {
+      // Logout errors are handled gracefully in the api.logout() method
+      // Tokens are always cleared even if API call fails
+      console.warn('Logout API call failed, but tokens have been cleared:', error);
+    } finally {
+      // Always redirect to home page after logout attempt
+      router.push('/');
+    }
   };
 
   const handleNavigation = (path: string) => {
@@ -173,7 +181,7 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
               <MessageSquare className="w-5 h-5 text-charcoal-950" />
             </div>
             <div>
-              <h1 className="font-semibold text-zinc-100">ZEN</h1>
+              <h1 className="font-semibold text-zinc-100">Apsox</h1>
               <p className="text-xs text-zinc-500">{user?.displayName}</p>
             </div>
           </div>

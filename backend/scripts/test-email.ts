@@ -24,7 +24,7 @@ async function testEmail() {
     await EmailService.sendUserDMNotification(
       testEmail,
       'Test Sender',
-      'This is a test email from ZEN Chat System to verify email notifications are working correctly.'
+      'This is a test email from Apsox to verify email notifications are working correctly.'
     );
     
     console.log('✅ Email sent successfully!');

@@ -1,4 +1,4 @@
-# ZEN Chat System
+# Apsox Chat System
 
 A comprehensive real-time chat system with Node.js/Express/Socket.IO backend (TypeScript), MongoDB database, and Next.js frontend featuring role-based access (USER/ADMIN), mentorship sessions, monitoring capabilities, and full audit logging.
 
@@ -42,7 +42,7 @@ A comprehensive real-time chat system with Node.js/Express/Socket.IO backend (Ty
 ## Project Structure
 
 ```
-ZEN-ChatSystem/
+Apsox-ChatSystem/
 ├── backend/                 # Express + Socket.IO server
 │   ├── src/
 │   │   ├── config/         # Configuration files
@@ -122,7 +122,7 @@ PORT=5000
 NODE_ENV=development
 
 # MongoDB
-MONGODB_URI=mongodb://localhost:27017/zen-chat
+MONGODB_URI=mongodb://localhost:27017/apsox
 
 # JWT Secrets (change in production!)
 JWT_ACCESS_SECRET=your-access-secret

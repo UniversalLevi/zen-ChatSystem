@@ -9,7 +9,7 @@ dotenv.config({ path: path.join(__dirname, '../.env') });
 async function migratePhoneNumbers() {
   try {
     // Connect to MongoDB
-    const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/zen-chat';
+    const mongoUri = process.env.MONGODB_URI || 'mongodb://localhost:27017/apsox';
     await mongoose.connect(mongoUri);
     console.log('Connected to MongoDB');
 

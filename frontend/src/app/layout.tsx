@@ -3,7 +3,7 @@ import './globals.css';
 import { ClientProviders } from '@/components/providers/ClientProviders';
 
 export const metadata: Metadata = {
-  title: 'ZEN - Real-time Chat',
+  title: 'Apsox - Real-time Chat',
   description: 'A sophisticated platform for meaningful connections',
 };
 

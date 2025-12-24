@@ -104,7 +104,7 @@ export default function ChatPage() {
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-copper-500 to-copper-600 flex items-center justify-center">
             <MessageSquare className="w-4 h-4 text-charcoal-950" />
           </div>
-          <span className="font-semibold text-zinc-100">ZEN</span>
+          <span className="font-semibold text-zinc-100">Apsox</span>
         </div>
       </div>
 

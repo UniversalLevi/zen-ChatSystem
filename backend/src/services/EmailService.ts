@@ -99,7 +99,7 @@ export class EmailService {
               </p>
             </div>
             <div class="footer">
-              <p>© ${new Date().getFullYear()} ZEN Chat System. All rights reserved.</p>
+              <p>© ${new Date().getFullYear()} Apsox. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -108,7 +108,7 @@ export class EmailService {
 
     try {
       await transporter.sendMail({
-        from: `"ZEN Chat System" <${from}>`,
+        from: `"Apsox" <${from}>`,
         to,
         subject: `New Direct Message from ${senderInfo.displayName} (Admin)`,
         html,
@@ -194,7 +194,7 @@ export class EmailService {
               </p>
             </div>
             <div class="footer">
-              <p>© ${new Date().getFullYear()} ZEN Chat System. All rights reserved.</p>
+              <p>© ${new Date().getFullYear()} Apsox. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -203,7 +203,7 @@ export class EmailService {
 
     try {
       await transporter.sendMail({
-        from: `"ZEN Chat System" <${from}>`,
+        from: `"Apsox" <${from}>`,
         to,
         subject: `New message in mentorship session from ${senderInfo.displayName}`,
         html,
@@ -282,7 +282,7 @@ export class EmailService {
               </p>
             </div>
             <div class="footer">
-              <p>© ${new Date().getFullYear()} ZEN Chat System. All rights reserved.</p>
+              <p>© ${new Date().getFullYear()} Apsox. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -291,7 +291,7 @@ export class EmailService {
 
     try {
       await transporter.sendMail({
-        from: `"ZEN Chat System" <${from}>`,
+        from: `"Apsox" <${from}>`,
         to,
         subject: `New direct message from ${senderInfo.displayName}`,
         html,
