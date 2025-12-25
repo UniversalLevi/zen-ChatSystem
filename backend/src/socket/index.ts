@@ -14,11 +14,17 @@ let io: Server;
 
 export const initializeSocket = (httpServer: HttpServer): Server => {
   io = new Server(httpServer, {
+    path: '/socket.io/',
     cors: {
       origin: config.cors.origin,
       methods: ['GET', 'POST'],
       credentials: true,
     },
+    transports: ['websocket', 'polling'],
+    pingTimeout: 60000,
+    pingInterval: 25000,
+    allowEIO3: true,
+    maxHttpBufferSize: 1e8, // 100MB
   });
 
   // Authentication middleware

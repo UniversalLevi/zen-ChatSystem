@@ -80,20 +80,17 @@ class SocketClient {
     // Socket.IO configuration
     const socketOptions: any = {
       auth: { token: authToken },
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'], // Try polling first for better reliability
       reconnection: true,
-      reconnectionAttempts: 5,
+      reconnectionAttempts: 10,
       reconnectionDelay: 1000,
-      timeout: 20000,
+      reconnectionDelayMax: 5000,
+      timeout: 30000,
       forceNew: false,
+      path: '/socket.io/',
+      upgrade: true, // Allow upgrade from polling to websocket
+      rememberUpgrade: false, // Don't remember failed websocket upgrades
     };
-    
-    // For production, ensure we're using the correct path
-    // Socket.IO defaults to /socket.io/ path, but we might need to specify it
-    if (isProduction && socketUrl === url.origin) {
-      // Using same origin, Socket.IO will automatically use /socket.io/ path
-      socketOptions.path = '/socket.io/';
-    }
     
     this.socket = io(socketUrl, socketOptions);
 
@@ -110,12 +107,18 @@ class SocketClient {
       console.error('Socket URL:', socketUrl);
       console.error('Error details:', error);
       
-      // If websocket fails, force polling fallback after a delay
-      if (error.message.includes('websocket') && this.socket && this.socket.io) {
+      // For 503 errors or connection refused, try with polling only
+      if ((error.message.includes('503') || 
+           error.message.includes('ECONNREFUSED') ||
+           error.message.includes('websocket') ||
+           error.message.includes('timeout')) && 
+          this.socket && this.socket.io) {
         setTimeout(() => {
           if (this.socket && !this.socket.connected && this.socket.io) {
-            console.log('Retrying connection with polling transport...');
-            this.socket.io.opts.transports = ['polling', 'websocket'];
+            console.log('Retrying connection with polling transport only...');
+            // Force polling only if websocket is failing
+            this.socket.io.opts.transports = ['polling'];
+            this.socket.io.opts.upgrade = false; // Disable upgrade attempts
             this.socket.connect();
           }
         }, 2000);
