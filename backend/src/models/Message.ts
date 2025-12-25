@@ -54,7 +54,7 @@ const messageSchema = new Schema<IMessage>(
     },
     chatType: {
       type: String,
-      enum: ['public', 'user_dm', 'admin_dm', 'mentorship', 'admin_internal'],
+      enum: ['public', 'user_dm', 'admin_dm', 'mentorship', 'admin_internal', 'group'],
       required: true,
     },
     messageType: {
