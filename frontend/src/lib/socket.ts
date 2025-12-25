@@ -32,6 +32,18 @@ function getSocketUrl(): string {
   
   // Priority 3: Use API URL for socket (common setup)
   if (apiUrl && apiUrl !== 'http://localhost:5000') {
+    // Ensure protocol matches (http/https)
+    try {
+      const apiUrlObj = new URL(apiUrl);
+      const originProtocol = window.location.protocol;
+      if (apiUrlObj.protocol !== originProtocol) {
+        // Update protocol to match current page
+        apiUrlObj.protocol = originProtocol.slice(0, -1); // Remove trailing ':'
+        return apiUrlObj.toString().replace(/\/$/, ''); // Remove trailing slash
+      }
+    } catch (e) {
+      // If URL parsing fails, use as-is
+    }
     return apiUrl;
   }
   
@@ -61,13 +73,29 @@ class SocketClient {
     const authToken = token || api.getAccessToken();
     const socketUrl = getSocketUrlDynamic();
     
-    this.socket = io(socketUrl, {
+    // Parse the URL to determine if we need a specific path
+    const url = new URL(socketUrl);
+    const isProduction = url.protocol === 'https:' || url.hostname === 'apsox.com';
+    
+    // Socket.IO configuration
+    const socketOptions: any = {
       auth: { token: authToken },
       transports: ['websocket', 'polling'],
       reconnection: true,
       reconnectionAttempts: 5,
       reconnectionDelay: 1000,
-    });
+      timeout: 20000,
+      forceNew: false,
+    };
+    
+    // For production, ensure we're using the correct path
+    // Socket.IO defaults to /socket.io/ path, but we might need to specify it
+    if (isProduction && socketUrl === url.origin) {
+      // Using same origin, Socket.IO will automatically use /socket.io/ path
+      socketOptions.path = '/socket.io/';
+    }
+    
+    this.socket = io(socketUrl, socketOptions);
 
     this.socket.on('connect', () => {
       console.log('Socket connected');
@@ -79,6 +107,19 @@ class SocketClient {
 
     this.socket.on('connect_error', (error) => {
       console.error('Socket connection error:', error.message);
+      console.error('Socket URL:', socketUrl);
+      console.error('Error details:', error);
+      
+      // If websocket fails, force polling fallback after a delay
+      if (error.message.includes('websocket') && this.socket && this.socket.io) {
+        setTimeout(() => {
+          if (this.socket && !this.socket.connected && this.socket.io) {
+            console.log('Retrying connection with polling transport...');
+            this.socket.io.opts.transports = ['polling', 'websocket'];
+            this.socket.connect();
+          }
+        }, 2000);
+      }
     });
 
     // Set up built-in message handlers
