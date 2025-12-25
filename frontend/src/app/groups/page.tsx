@@ -117,7 +117,7 @@ export default function GroupsPage() {
 
     try {
       const response = await api.removeGroupMembers(selectedGroup._id, [memberId]);
-      if (response.success) {
+      if (response.success && response.data) {
         await loadGroups();
         setSelectedGroup(response.data);
       }
@@ -258,10 +258,14 @@ export default function GroupsPage() {
                       <div className="flex items-center gap-3 mb-2">
                         <h3 className="text-xl font-semibold">{group.name}</h3>
                         {isOwner && (
-                          <Crown className="w-5 h-5 text-copper-500" title="Group Owner" />
+                          <span title="Group Owner">
+                            <Crown className="w-5 h-5 text-copper-500" />
+                          </span>
                         )}
                         {isAdmin && !isOwner && (
-                          <Shield className="w-5 h-5 text-blue-500" title="Group Admin" />
+                          <span title="Group Admin">
+                            <Shield className="w-5 h-5 text-blue-500" />
+                          </span>
                         )}
                       </div>
                       {group.description && (
@@ -429,10 +433,14 @@ export default function GroupsPage() {
                       <div className="flex items-center gap-3">
                         <span>{participantName}</span>
                         {isPartOwner && (
-                          <Crown className="w-4 h-4 text-copper-500" title="Owner" />
+                          <span title="Owner">
+                            <Crown className="w-4 h-4 text-copper-500" />
+                          </span>
                         )}
                         {isPartAdmin && !isPartOwner && (
-                          <Shield className="w-4 h-4 text-blue-500" title="Admin" />
+                          <span title="Admin">
+                            <Shield className="w-4 h-4 text-blue-500" />
+                          </span>
                         )}
                       </div>
                       {canRemove && (
