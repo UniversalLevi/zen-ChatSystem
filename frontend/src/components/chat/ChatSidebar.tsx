@@ -314,21 +314,21 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
         />
 
         {/* Group Rooms */}
-        {groupRooms.length > 0 && (
-          <RoomSection
-            title="Groups"
-            icon={<Users className="w-4 h-4" />}
-            rooms={groupRooms}
-            currentRoom={currentRoom}
-            onSelectRoom={handleRoomSelect}
-            getRoomIcon={getRoomIcon}
-            getRoomName={getRoomName}
-            expanded={expandedSections.groups || false}
-            onToggle={() => toggleSection('groups')}
-            isAdmin={isAdmin}
-            onDeleteRoom={handleDeleteRoom}
-          />
-        )}
+        <RoomSection
+          title="Groups"
+          icon={<Users className="w-4 h-4" />}
+          rooms={groupRooms}
+          currentRoom={currentRoom}
+          onSelectRoom={handleRoomSelect}
+          getRoomIcon={getRoomIcon}
+          getRoomName={getRoomName}
+          expanded={expandedSections.groups !== false}
+          onToggle={() => toggleSection('groups')}
+          showEmpty={true}
+          emptyMessage="No groups yet"
+          isAdmin={isAdmin}
+          onDeleteRoom={handleDeleteRoom}
+        />
       </div>
 
       {/* Footer */}
