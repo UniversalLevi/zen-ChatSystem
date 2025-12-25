@@ -1,6 +1,6 @@
 export type UserRole = 'USER' | 'ADMIN';
 export type UserStatus = 'active' | 'muted' | 'timed_out' | 'banned';
-export type ChatType = 'public' | 'user_dm' | 'admin_dm' | 'mentorship' | 'admin_internal' | 'restricted';
+export type ChatType = 'public' | 'user_dm' | 'admin_dm' | 'mentorship' | 'admin_internal' | 'restricted' | 'group';
 export type MessageType = 'user' | 'system';
 export type MentorshipStatus = 'scheduled' | 'active' | 'paused' | 'ended';
 export type PunishmentType = 'mute' | 'timeout' | 'soft_ban' | 'hard_ban';
@@ -105,8 +105,10 @@ export interface ChatRoom {
   name?: string;
   description?: string;
   isPublic: boolean;
-  participants: string[];
+  participants: string[] | Array<{ _id: string; displayName: string; username?: string; profilePicture?: string }>;
   mentorshipSessionId?: string;
+  groupOwner?: string | { _id: string; displayName: string; username?: string; profilePicture?: string };
+  groupAdmins?: string[] | Array<{ _id: string; displayName: string; username?: string; profilePicture?: string }>;
   isLocked: boolean;
   lockReason?: string;
   isMonitored: boolean;

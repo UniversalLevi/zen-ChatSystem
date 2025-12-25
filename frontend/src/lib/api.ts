@@ -913,6 +913,69 @@ class ApiClient {
   async getPaymentHistory(communityId: string) {
     return this.request<ApiResponse<import('@/types').Payment[]>>(`/communities/${communityId}/payment/history`);
   }
+
+  // Group methods
+  async createGroup(data: { name: string; description?: string; participantIds?: string[] }) {
+    return this.request<ApiResponse<import('@/types').ChatRoom>>('/groups', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getGroups() {
+    return this.request<ApiResponse<import('@/types').ChatRoom[]>>('/groups');
+  }
+
+  async getGroupById(groupId: string) {
+    return this.request<ApiResponse<import('@/types').ChatRoom>>(`/groups/${groupId}`);
+  }
+
+  async updateGroup(groupId: string, data: { name?: string; description?: string }) {
+    return this.request<ApiResponse<import('@/types').ChatRoom>>(`/groups/${groupId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async addGroupMembers(groupId: string, memberIds: string[]) {
+    return this.request<ApiResponse<import('@/types').ChatRoom>>(`/groups/${groupId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ memberIds }),
+    });
+  }
+
+  async removeGroupMembers(groupId: string, memberIds: string[]) {
+    return this.request<ApiResponse<import('@/types').ChatRoom>>(`/groups/${groupId}/members`, {
+      method: 'DELETE',
+      body: JSON.stringify({ memberIds }),
+    });
+  }
+
+  async addGroupAdmin(groupId: string, adminId: string) {
+    return this.request<ApiResponse<import('@/types').ChatRoom>>(`/groups/${groupId}/admins`, {
+      method: 'POST',
+      body: JSON.stringify({ adminId }),
+    });
+  }
+
+  async removeGroupAdmin(groupId: string, adminId: string) {
+    return this.request<ApiResponse<import('@/types').ChatRoom>>(`/groups/${groupId}/admins`, {
+      method: 'DELETE',
+      body: JSON.stringify({ adminId }),
+    });
+  }
+
+  async deleteGroup(groupId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/groups/${groupId}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async leaveGroup(groupId: string) {
+    return this.request<ApiResponse<{ message: string }>>(`/groups/${groupId}/leave`, {
+      method: 'POST',
+    });
+  }
 }
 
 export const api = new ApiClient();

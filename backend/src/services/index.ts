@@ -21,4 +21,5 @@ export { CourseService } from './CourseService';
 export { LessonService } from './LessonService';
 export { LessonProgressService } from './LessonProgressService';
 export { PaymentService } from './PaymentService';
+export { GroupService } from './GroupService';
 

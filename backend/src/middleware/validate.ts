@@ -145,3 +145,61 @@ export const listCommunitiesSchema = z.object({
   }),
 });
 
+// Group validation schemas
+export const createGroupSchema = z.object({
+  body: z.object({
+    name: z.string().min(3).max(100),
+    description: z.preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.string().max(500).optional()
+    ),
+    participantIds: z.array(objectIdSchema).optional(),
+  }),
+});
+
+export const updateGroupSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+  body: z.object({
+    name: z.string().min(3).max(100).optional(),
+    description: z.preprocess(
+      (val) => (val === '' ? undefined : val),
+      z.string().max(500).optional()
+    ),
+  }),
+});
+
+export const groupIdSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+});
+
+export const addMembersSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+  body: z.object({
+    memberIds: z.array(objectIdSchema).min(1),
+  }),
+});
+
+export const removeMembersSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+  body: z.object({
+    memberIds: z.array(objectIdSchema).min(1),
+  }),
+});
+
+export const groupAdminSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+  body: z.object({
+    adminId: objectIdSchema,
+  }),
+});
+

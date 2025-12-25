@@ -10,6 +10,8 @@ export interface IChatRoom extends Document {
   isPublic: boolean;
   participants: Types.ObjectId[];
   mentorshipSessionId?: Types.ObjectId;
+  groupOwner?: Types.ObjectId; // For group chats - the admin who created the group
+  groupAdmins?: Types.ObjectId[]; // For group chats - admins who can manage the group
   isLocked: boolean;
   lockReason?: string;
   lockedAt?: Date;
@@ -25,7 +27,7 @@ const chatRoomSchema = new Schema<IChatRoom>(
   {
     type: {
       type: String,
-      enum: ['public', 'user_dm', 'admin_dm', 'mentorship', 'admin_internal'],
+      enum: ['public', 'user_dm', 'admin_dm', 'mentorship', 'admin_internal', 'group'],
       required: true,
     },
     roomKey: {
@@ -51,6 +53,14 @@ const chatRoomSchema = new Schema<IChatRoom>(
       type: Schema.Types.ObjectId,
       ref: 'MentorshipSession',
     },
+    groupOwner: {
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    },
+    groupAdmins: [{
+      type: Schema.Types.ObjectId,
+      ref: 'User',
+    }],
     isLocked: {
       type: Boolean,
       default: false,

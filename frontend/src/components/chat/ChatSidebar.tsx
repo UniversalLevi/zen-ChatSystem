@@ -51,6 +51,7 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
     direct: true,
     mentorship: true,
     admin: true,
+    groups: true,
   });
 
   const isAdmin = user?.role === 'ADMIN';
@@ -133,6 +134,8 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
         return <GraduationCap className="w-4 h-4" />;
       case 'admin_internal':
         return <Shield className="w-4 h-4" />;
+      case 'group':
+        return <Users className="w-4 h-4" />;
       default:
         return <MessageSquare className="w-4 h-4" />;
     }
@@ -170,6 +173,7 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
   const dmRooms = filteredRooms.filter((r) => r.type === 'user_dm' || r.type === 'admin_dm');
   const mentorshipRooms = filteredRooms.filter((r) => r.type === 'mentorship');
   const adminRooms = filteredRooms.filter((r) => r.type === 'admin_internal');
+  const groupRooms = filteredRooms.filter((r) => r.type === 'group');
 
   return (
     <div className="w-72 surface border-r border-zinc-800/50 flex flex-col h-full">
@@ -308,6 +312,23 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
           isAdmin={isAdmin}
           onDeleteRoom={handleDeleteRoom}
         />
+
+        {/* Group Rooms */}
+        {groupRooms.length > 0 && (
+          <RoomSection
+            title="Groups"
+            icon={<Users className="w-4 h-4" />}
+            rooms={groupRooms}
+            currentRoom={currentRoom}
+            onSelectRoom={handleRoomSelect}
+            getRoomIcon={getRoomIcon}
+            getRoomName={getRoomName}
+            expanded={expandedSections.groups || false}
+            onToggle={() => toggleSection('groups')}
+            isAdmin={isAdmin}
+            onDeleteRoom={handleDeleteRoom}
+          />
+        )}
       </div>
 
       {/* Footer */}
@@ -319,6 +340,14 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
         >
           <UsersRound className="w-5 h-5" />
           <span className="text-sm">Communities</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => handleNavigation('/groups')}
+          className="sidebar-item w-full"
+        >
+          <Users className="w-5 h-5" />
+          <span className="text-sm">Groups</span>
         </button>
         <button
           type="button"
