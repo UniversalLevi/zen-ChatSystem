@@ -1,7 +1,7 @@
 import { Types } from 'mongoose';
 import { User, IUser } from '../models';
 import { UserStatus, UserPermissions, BanType } from '../types';
-import { NotFoundError, BadRequestError } from '../utils/errors';
+import { NotFoundError, BadRequestError, ForbiddenError } from '../utils/errors';
 
 export interface UpdatePermissionsPayload {
   canUserChatUser?: boolean;
