@@ -8,7 +8,7 @@ export class SearchService {
     searcherRole: UserRole,
     query: SearchQuery,
     page: number = 1,
-    limit: number = 50
+    limit: number = 10000  // Pagination limit (how many messages to load per page) - NOT a sending limit
   ): Promise<{ messages: IMessage[]; total: number }> {
     const baseFilter: Record<string, unknown> = { deletedAt: null };
 

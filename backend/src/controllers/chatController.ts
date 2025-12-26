@@ -38,7 +38,7 @@ export const getRoomMessages = async (
     const userId = req.user!.userId;
     const userRole = req.user!.role;
     const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 50;
+    const limit = parseInt(req.query.limit as string) || 10000;  // Pagination limit (how many messages to load per page) - NOT a sending limit
 
     // Check access
     const validation = await canAccessRoom(userId, roomId, userRole);

@@ -128,7 +128,7 @@ export const listMembersSchema = z.object({
   }),
   query: z.object({
     page: z.string().optional().transform((v) => parseInt(v || '1', 10)),
-    limit: z.string().optional().transform((v) => parseInt(v || '50', 10)),
+    limit: z.string().optional().transform((v) => parseInt(v || '10000', 10)),  // Pagination limit (how many messages to load per page) - NOT a sending limit
     role: z.enum(['owner', 'admin', 'moderator', 'member']).optional(),
     status: z.enum(['active', 'timeout', 'softbanned']).optional(),
     search: z.string().optional(),

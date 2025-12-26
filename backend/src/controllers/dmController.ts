@@ -123,7 +123,7 @@ export const getMessages = async (
     const { id } = req.params;
     const userId = req.user!.userId;
     const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 50;
+    const limit = parseInt(req.query.limit as string) || 10000;  // Pagination limit (how many messages to load per page) - NOT a sending limit
 
     const { messages, total } = await DMService.getMessages(id, userId, page, limit);
 

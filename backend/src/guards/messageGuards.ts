@@ -90,13 +90,8 @@ export async function canSendMessage(
     }
   }
 
-  // 6. Rate Limit Check (skip for admins)
-  if (!isAdmin) {
-    const canSend = checkMessageRate(userId);
-    if (!canSend) {
-      return reject('RATE_LIMITED');
-    }
-  }
+  // 6. Rate Limit Check - REMOVED (unlimited messages allowed)
+  // Rate limiting has been removed - users can send unlimited messages
 
   // 7. Content Validation
   if (content.length < messageRules.minLength) {
@@ -118,22 +113,7 @@ export async function canSendMessage(
 }
 
 function checkMessageRate(userId: string): boolean {
-  const now = Date.now();
-  const windowMs = 60000; // 1 minute
-  const maxMessages = 30;
-
-  const record = messageRateStore.get(userId);
-
-  if (!record || record.resetAt < now) {
-    messageRateStore.set(userId, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-
-  if (record.count >= maxMessages) {
-    return false;
-  }
-
-  record.count++;
+  // Rate limiting removed - users can send unlimited messages
   return true;
 }
 

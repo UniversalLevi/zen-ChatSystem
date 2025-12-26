@@ -15,7 +15,8 @@
     "seed-super-admin": "npx tsx scripts/seed-super-admin.ts",
     "migrate-phone": "npx tsx scripts/migrate-phone-numbers.ts",
     "reset-communities": "npx tsx scripts/reset-communities.ts",
-    "migrate-images": "npx tsx scripts/migrate-image-urls.ts"
+    "migrate-images": "npx tsx scripts/migrate-image-urls.ts",
+    "recover-messages": "npx tsx scripts/recover-deleted-messages.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

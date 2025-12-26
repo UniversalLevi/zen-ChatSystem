@@ -226,7 +226,7 @@ class ApiClient {
     return this.request<ApiResponse<ChatRoom>>('/chat/rooms/public');
   }
 
-  async getRoomMessages(roomId: string, page = 1, limit = 50) {
+  async getRoomMessages(roomId: string, page = 1, limit = 10000) {  // Pagination limit (how many messages to load per page) - NOT a sending limit
     return this.request<PaginatedResponse<Message>>(`/chat/rooms/${roomId}/messages?page=${page}&limit=${limit}`);
   }
 
@@ -371,7 +371,7 @@ class ApiClient {
     });
   }
 
-  async getDMMessages(conversationId: string, page = 1, limit = 50) {
+  async getDMMessages(conversationId: string, page = 1, limit = 10000) {  // Pagination limit (how many messages to load per page) - NOT a sending limit
     return this.request<PaginatedResponse<any>>(`/dm/conversations/${conversationId}/messages?page=${page}&limit=${limit}`);
   }
 

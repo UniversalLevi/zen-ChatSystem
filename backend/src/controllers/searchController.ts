@@ -11,7 +11,7 @@ export const searchMessages = async (
     const userId = req.user!.userId;
     const userRole = req.user!.role;
     const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 50;
+    const limit = parseInt(req.query.limit as string) || 10000;  // Pagination limit (how many messages to load per page) - NOT a sending limit
 
     const query = {
       text: req.query.text as string | undefined,
