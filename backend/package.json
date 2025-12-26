@@ -16,7 +16,9 @@
     "migrate-phone": "npx tsx scripts/migrate-phone-numbers.ts",
     "reset-communities": "npx tsx scripts/reset-communities.ts",
     "migrate-images": "npx tsx scripts/migrate-image-urls.ts",
-    "recover-messages": "npx tsx scripts/recover-deleted-messages.ts"
+    "recover-messages": "npx tsx scripts/recover-deleted-messages.ts",
+    "recover-group-messages": "npx tsx scripts/recover-group-messages.ts",
+    "diagnose-messages": "npx tsx scripts/diagnose-messages.ts"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
