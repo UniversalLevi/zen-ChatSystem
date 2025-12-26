@@ -285,8 +285,8 @@ export class CommunityService {
   ): Promise<boolean> {
     const community = await this.getById(communityId);
 
-    // Admins can view any community
-    if (userRole === 'ADMIN') {
+    // Admins and super admins can view any community
+    if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') {
       return true;
     }
 

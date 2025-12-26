@@ -147,7 +147,7 @@ export class EmailService {
     const senderDisplay = senderInfo.username 
       ? `${senderInfo.displayName} (@${senderInfo.username})` 
       : senderInfo.displayName;
-    const roleBadge = senderInfo.role === 'ADMIN' ? '<span class="badge">ADMIN</span>' : '';
+    const roleBadge = (senderInfo.role === 'ADMIN' || senderInfo.role === 'SUPER_ADMIN') ? '<span class="badge">ADMIN</span>' : '';
 
     const html = `
       <!DOCTYPE html>

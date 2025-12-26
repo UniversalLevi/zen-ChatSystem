@@ -169,15 +169,55 @@ export class UserService {
 
   static async updateRole(
     userId: string,
-    role: 'USER' | 'ADMIN'
+    role: 'USER' | 'ADMIN' | 'SUPER_ADMIN',
+    updatedBy?: string
   ): Promise<IUser> {
     const user = await this.getById(userId);
+    
+    // Check if updater has permission
+    if (updatedBy) {
+      const updater = await this.getById(updatedBy);
+      
+      // Cannot change your own role
+      if (userId === updatedBy) {
+        throw new BadRequestError('Cannot change your own role', 'CANNOT_CHANGE_OWN_ROLE');
+      }
+      
+      // Admins can only update USER/ADMIN roles, not SUPER_ADMIN
+      if (updater.role === 'ADMIN') {
+        // Admins cannot manage SUPER_ADMIN users
+        if (user.role === 'SUPER_ADMIN') {
+          throw new ForbiddenError('Admins cannot manage super admin users', 'ADMIN_CANNOT_MANAGE_SUPER_ADMIN');
+        }
+        // Admins cannot assign SUPER_ADMIN role
+        if (role === 'SUPER_ADMIN') {
+          throw new ForbiddenError('Admins cannot assign super admin role', 'ADMIN_CANNOT_ASSIGN_SUPER_ADMIN');
+        }
+        // Admins can only assign USER or ADMIN roles
+        if (!['USER', 'ADMIN'].includes(role)) {
+          throw new ForbiddenError('Admins can only assign USER or ADMIN roles', 'INVALID_ROLE_FOR_ADMIN');
+        }
+      }
+      
+      // Only super admins can demote super admins
+      if (user.role === 'SUPER_ADMIN' && role !== 'SUPER_ADMIN' && updater.role !== 'SUPER_ADMIN') {
+        throw new ForbiddenError('Cannot demote super admins', 'CANNOT_DEMOTE_SUPER_ADMIN');
+      }
+    }
 
-    // Prevent demoting the last admin
-    if (user.role === 'ADMIN' && role === 'USER') {
+    // Prevent demoting the last admin (only if not being updated by super admin)
+    if (user.role === 'ADMIN' && role === 'USER' && (!updatedBy || updatedBy === userId)) {
       const adminCount = await User.countDocuments({ role: 'ADMIN' });
       if (adminCount <= 1) {
         throw new BadRequestError('Cannot demote the last admin', 'LAST_ADMIN');
+      }
+    }
+    
+    // Prevent demoting the last super admin
+    if (user.role === 'SUPER_ADMIN' && role !== 'SUPER_ADMIN') {
+      const superAdminCount = await User.countDocuments({ role: 'SUPER_ADMIN' });
+      if (superAdminCount <= 1) {
+        throw new BadRequestError('Cannot demote the last super admin', 'LAST_SUPER_ADMIN');
       }
     }
 
@@ -187,7 +227,11 @@ export class UserService {
   }
 
   static isAdmin(user: IUser): boolean {
-    return user.role === 'ADMIN';
+    return user.role === 'ADMIN' || user.role === 'SUPER_ADMIN';
+  }
+  
+  static isSuperAdmin(user: IUser): boolean {
+    return user.role === 'SUPER_ADMIN';
   }
 
   static async updateProfile(

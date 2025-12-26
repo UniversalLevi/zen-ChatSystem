@@ -134,8 +134,8 @@ export async function canModerate(
   try {
     const community = await CommunityService.getById(communityId);
 
-    // System admins can always moderate
-    if (userRole === 'ADMIN') {
+    // System admins and super admins can always moderate
+    if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') {
       return allow();
     }
 

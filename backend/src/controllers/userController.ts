@@ -217,11 +217,12 @@ export const updateRole = async (
     const { id } = req.params;
     const { role } = req.body;
     const adminId = req.user!.userId;
+    const adminRole = req.user!.role;
 
-    if (!role || !['USER', 'ADMIN'].includes(role)) {
+    if (!role || !['USER', 'ADMIN', 'SUPER_ADMIN'].includes(role)) {
       res.status(400).json({
         success: false,
-        error: 'Invalid role. Must be USER or ADMIN',
+        error: 'Invalid role. Must be USER, ADMIN, or SUPER_ADMIN',
       });
       return;
     }
@@ -238,7 +239,29 @@ export const updateRole = async (
       return;
     }
 
-    const updatedUser = await UserService.updateRole(id, role);
+    // Admins can only update USER/ADMIN roles, not SUPER_ADMIN
+    if (adminRole === 'ADMIN') {
+      // Admins cannot manage SUPER_ADMIN users
+      if (user.role === 'SUPER_ADMIN' || role === 'SUPER_ADMIN') {
+        res.status(403).json({
+          success: false,
+          error: 'Admins cannot manage super admin roles',
+          code: 'ADMIN_CANNOT_MANAGE_SUPER_ADMIN',
+        });
+        return;
+      }
+      // Admins can only set USER or ADMIN roles
+      if (!['USER', 'ADMIN'].includes(role)) {
+        res.status(403).json({
+          success: false,
+          error: 'Admins can only assign USER or ADMIN roles',
+          code: 'INVALID_ROLE_FOR_ADMIN',
+        });
+        return;
+      }
+    }
+
+    const updatedUser = await UserService.updateRole(id, role, adminId);
 
     // Audit log
     await AuditService.log({

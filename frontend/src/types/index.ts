@@ -1,4 +1,4 @@
-export type UserRole = 'USER' | 'ADMIN';
+export type UserRole = 'USER' | 'ADMIN' | 'SUPER_ADMIN';
 export type UserStatus = 'active' | 'muted' | 'timed_out' | 'banned';
 export type ChatType = 'public' | 'user_dm' | 'admin_dm' | 'mentorship' | 'admin_internal' | 'restricted' | 'group';
 export type MessageType = 'user' | 'system';

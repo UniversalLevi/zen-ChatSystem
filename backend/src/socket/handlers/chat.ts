@@ -209,7 +209,7 @@ export const setupChatHandlers = (io: Server, socket: AuthenticatedSocket): void
               try {
                 const roomType = room.type === 'admin_dm' ? 'Admin Direct Message' : 'Direct Message';
                 
-                if (sender.role === 'ADMIN') {
+                if (sender.role === 'ADMIN' || sender.role === 'SUPER_ADMIN') {
                   // Admin-to-user DM notification
                   await EmailService.sendAdminDMNotification(
                     otherParticipant.email,

@@ -54,7 +54,7 @@ export function ChatSidebar({ onRoomSelect }: ChatSidebarProps) {
     groups: true,
   });
 
-  const isAdmin = user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
 
   const handleLogout = async () => {
     try {

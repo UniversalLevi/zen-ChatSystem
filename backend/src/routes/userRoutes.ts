@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getAllUsers, getUserById, updatePermissions, updateStatus, createAdmin, updateRole, updateProfile, updateProfilePicture, getPublicProfile } from '../controllers/userController';
-import { authenticate, requireAdmin } from '../middleware/auth';
+import { authenticate, requireAdmin, requireSuperAdmin } from '../middleware/auth';
 
 const router = Router();
 
@@ -19,7 +19,8 @@ router.get('/:id', getUserById);
 router.post('/admin', createAdmin);
 router.patch('/:id/permissions', updatePermissions);
 router.patch('/:id/status', updateStatus);
-router.patch('/:id/role', updateRole);
+// Role management - only super admins can change roles
+router.patch('/:id/role', authenticate, requireAdmin, updateRole);
 
 export default router;
 

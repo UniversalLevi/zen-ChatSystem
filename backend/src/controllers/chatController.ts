@@ -14,8 +14,8 @@ export const getRooms = async (
     const userId = req.user!.userId;
     const userRole = req.user!.role;
     
-    // Admins can get all rooms for monitoring, regular users get their rooms
-    const rooms = userRole === 'ADMIN' && req.query.all === 'true'
+    // Admins and super admins can get all rooms for monitoring, regular users get their rooms
+    const rooms = (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') && req.query.all === 'true'
       ? await ChatRoomService.getAllRoomsForAdmin()
       : await ChatRoomService.getUserRooms(userId);
 
@@ -88,7 +88,7 @@ export const createOrGetDM = async (
     }
 
     let room;
-    if (userRole === 'ADMIN') {
+    if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') {
       room = await ChatRoomService.getOrCreateAdminDM(userId, targetUserId);
     } else {
       room = await ChatRoomService.getOrCreateUserDM(userId, targetUserId);
@@ -297,7 +297,7 @@ export const deleteMessage = async (
 
     log.message('deleted', id, userId, message.chatRoomId.toString(), {
       reason: reason || 'Deleted',
-      deletedByAdmin: userRole === 'ADMIN',
+      deletedByAdmin: userRole === 'ADMIN' || userRole === 'SUPER_ADMIN',
       userDisplayName,
       username,
       roomName,

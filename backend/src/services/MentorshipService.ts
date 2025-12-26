@@ -17,7 +17,7 @@ export class MentorshipService {
   static async createSession(payload: CreateSessionPayload): Promise<IMentorshipSession> {
     // Verify admin
     const admin = await User.findById(payload.adminId);
-    if (!admin || admin.role !== 'ADMIN') {
+    if (!admin || (admin.role !== 'ADMIN' && admin.role !== 'SUPER_ADMIN')) {
       throw new ForbiddenError('Only admins can create mentorship sessions', 'FORBIDDEN');
     }
 

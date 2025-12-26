@@ -400,8 +400,8 @@ export class ChatRoomService {
   ): Promise<boolean> {
     const room = await this.getById(roomId);
 
-    // Admins can access all rooms
-    if (userRole === 'ADMIN') {
+    // Admins and super admins can access all rooms
+    if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') {
       return true;
     }
 

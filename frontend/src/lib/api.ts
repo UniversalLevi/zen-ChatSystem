@@ -296,7 +296,7 @@ class ApiClient {
     });
   }
 
-  async updateUserRole(userId: string, role: 'USER' | 'ADMIN') {
+  async updateUserRole(userId: string, role: 'USER' | 'ADMIN' | 'SUPER_ADMIN') {
     return this.request<ApiResponse<User>>(`/users/${userId}/role`, {
       method: 'PATCH',
       body: JSON.stringify({ role }),

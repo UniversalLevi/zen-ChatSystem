@@ -46,7 +46,7 @@ export default function AdminMonitorPage() {
     if (mounted && !isLoading) {
       if (!isAuthenticated) {
         router.push('/auth/login');
-      } else if (user?.role !== 'ADMIN') {
+      } else if (user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN') {
         router.push('/chat');
       }
     }

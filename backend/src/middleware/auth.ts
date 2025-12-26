@@ -55,11 +55,38 @@ export const requireAdmin = async (
     return;
   }
 
-  if (req.user.role !== 'ADMIN') {
+  // Allow both ADMIN and SUPER_ADMIN
+  if (req.user.role !== 'ADMIN' && req.user.role !== 'SUPER_ADMIN') {
     res.status(403).json({
       success: false,
       error: 'Admin access required',
       code: 'ADMIN_REQUIRED',
+    });
+    return;
+  }
+
+  next();
+};
+
+export const requireSuperAdmin = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  if (!req.user) {
+    res.status(401).json({
+      success: false,
+      error: 'Not authenticated',
+      code: 'NOT_AUTHENTICATED',
+    });
+    return;
+  }
+
+  if (req.user.role !== 'SUPER_ADMIN') {
+    res.status(403).json({
+      success: false,
+      error: 'Super admin access required',
+      code: 'SUPER_ADMIN_REQUIRED',
     });
     return;
   }

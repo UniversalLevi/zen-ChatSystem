@@ -46,6 +46,8 @@ export default function AdminDashboard() {
     if (mounted && !isLoading) {
       if (!isAuthenticated) {
         router.push('/auth/login');
+      } else if (user?.role === 'SUPER_ADMIN') {
+        router.push('/super-admin');
       } else if (user?.role !== 'ADMIN') {
         router.push('/chat');
       }

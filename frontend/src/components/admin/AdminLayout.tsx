@@ -18,14 +18,26 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
-const navItems = [
-  { href: '/admin', icon: LayoutDashboard, label: 'Overview' },
-  { href: '/admin/users', icon: Users, label: 'Users' },
-  { href: '/admin/monitor', icon: MessageSquare, label: 'Chat Monitor' },
-  { href: '/admin/mentorship', icon: GraduationCap, label: 'Mentorship' },
-  { href: '/admin/support', icon: Ticket, label: 'Support Tickets' },
-  { href: '/admin/audit', icon: FileText, label: 'Audit Logs' },
-];
+const getNavItems = (userRole?: string) => {
+  const baseItems = [
+    { href: '/admin', icon: LayoutDashboard, label: 'Overview' },
+    { href: '/admin/users', icon: Users, label: 'Users' },
+    { href: '/admin/monitor', icon: MessageSquare, label: 'Chat Monitor' },
+    { href: '/admin/mentorship', icon: GraduationCap, label: 'Mentorship' },
+    { href: '/admin/support', icon: Ticket, label: 'Support Tickets' },
+    { href: '/admin/audit', icon: FileText, label: 'Audit Logs' },
+  ];
+  
+  // Super admins should be redirected to super admin dashboard
+  if (userRole === 'SUPER_ADMIN') {
+    return [
+      { href: '/super-admin', icon: LayoutDashboard, label: 'Super Admin Dashboard', external: true },
+      ...baseItems,
+    ];
+  }
+  
+  return baseItems;
+};
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -98,7 +110,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
 
           {/* Navigation */}
           <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-            {navItems.map((item) => {
+            {getNavItems(user?.role).map((item) => {
               const isActive = pathname === item.href;
               return (
                 <button

@@ -165,7 +165,7 @@ export const deletePost = async (
   try {
     const { id } = req.params;
     const userId = req.user!.userId;
-    const isAdmin = req.user!.role === 'ADMIN';
+    const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPER_ADMIN';
 
     // Get post before deletion for audit log
     const post = await PostService.getPostById(id);
@@ -320,7 +320,7 @@ export const deleteComment = async (
   try {
     const { id } = req.params;
     const userId = req.user!.userId;
-    const isAdmin = req.user!.role === 'ADMIN';
+    const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPER_ADMIN';
 
     const comment = await CommentService.deleteComment(id, userId, isAdmin);
     const postId = comment.postId.toString();

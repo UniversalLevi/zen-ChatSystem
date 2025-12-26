@@ -34,6 +34,23 @@ import {
 import { clsx } from 'clsx';
 import { format } from 'date-fns';
 
+function getStatusInfo(userItem: { status: string; banType?: string }) {
+  switch (userItem.status) {
+    case 'muted':
+      return { label: 'Muted', color: 'warning', canRevoke: true };
+    case 'timed_out':
+      return { label: 'Timed Out', color: 'warning', canRevoke: true };
+    case 'banned':
+      return { 
+        label: userItem.banType === 'hard' ? 'Hard Banned' : 'Soft Banned', 
+        color: 'danger', 
+        canRevoke: userItem.banType === 'soft' 
+      };
+    default:
+      return { label: 'Active', color: 'success', canRevoke: false };
+  }
+}
+
 export default function AdminUsersPage() {
   const router = useRouter();
   const { user, isAuthenticated, isLoading, checkAuth } = useAuthStore();
@@ -78,7 +95,7 @@ export default function AdminUsersPage() {
     if (mounted && !isLoading) {
       if (!isAuthenticated) {
         router.push('/auth/login');
-      } else if (user?.role !== 'ADMIN') {
+      } else if (user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN') {
         router.push('/chat');
       }
     }
@@ -100,9 +117,10 @@ export default function AdminUsersPage() {
   };
 
   useEffect(() => {
-    if (isAuthenticated && user?.role === 'ADMIN') {
+    if (isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN')) {
       loadUsers();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthenticated, user, currentPage]);
 
   const handleMute = async (userId: string) => {
@@ -207,7 +225,7 @@ export default function AdminUsersPage() {
     }
   };
 
-  const handleUpdateRole = async (userId: string, newRole: 'USER' | 'ADMIN') => {
+  const handleUpdateRole = async (userId: string, newRole: 'USER' | 'ADMIN' | 'SUPER_ADMIN') => {
     setActionLoading(true);
     try {
       await api.updateUserRole(userId, newRole);
@@ -239,24 +257,7 @@ export default function AdminUsersPage() {
     return matchesSearch && matchesStatus;
   });
 
-  const getStatusInfo = (userItem: User) => {
-    switch (userItem.status) {
-      case 'muted':
-        return { label: 'Muted', color: 'warning', canRevoke: true };
-      case 'timed_out':
-        return { label: 'Timed Out', color: 'warning', canRevoke: true };
-      case 'banned':
-        return { 
-          label: userItem.banType === 'hard' ? 'Hard Banned' : 'Soft Banned', 
-          color: 'danger', 
-          canRevoke: userItem.banType === 'soft' 
-        };
-      default:
-        return { label: 'Active', color: 'success', canRevoke: false };
-    }
-  };
-
-  if (!mounted || isLoading || !isAuthenticated || user?.role !== 'ADMIN') {
+  if (!mounted || isLoading || !isAuthenticated || (user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN')) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center">
@@ -376,6 +377,7 @@ export default function AdminUsersPage() {
                             <div className="flex items-center gap-3">
                               <div className={clsx(
                                 'avatar w-10 h-10 text-sm',
+                                u.role === 'SUPER_ADMIN' ? 'avatar-admin' :
                                 u.role === 'ADMIN' ? 'avatar-admin' : 'avatar-copper'
                               )}>
                                 {u.displayName.charAt(0).toUpperCase()}
@@ -387,7 +389,9 @@ export default function AdminUsersPage() {
                             </div>
                           </td>
                           <td className="py-4 px-6">
-                            {u.role === 'ADMIN' ? (
+                            {u.role === 'SUPER_ADMIN' ? (
+                              <span className="badge badge-admin">SUPER_ADMIN</span>
+                            ) : u.role === 'ADMIN' ? (
                               <span className="badge badge-admin">ADMIN</span>
                             ) : (
                               <span className="badge bg-zinc-800 text-zinc-400 border border-zinc-700">USER</span>
@@ -495,6 +499,7 @@ export default function AdminUsersPage() {
                   <div className="flex items-start gap-3">
                     <div className={clsx(
                       'avatar w-12 h-12 text-base flex-shrink-0',
+                      u.role === 'SUPER_ADMIN' ? 'avatar-admin' :
                       u.role === 'ADMIN' ? 'avatar-admin' : 'avatar-copper'
                     )}>
                       {u.displayName.charAt(0).toUpperCase()}
@@ -502,6 +507,9 @@ export default function AdminUsersPage() {
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2 mb-1">
                         <span className="font-medium text-zinc-200 truncate">{u.displayName}</span>
+                        {u.role === 'SUPER_ADMIN' && (
+                          <span className="badge badge-admin text-[10px]">SUPER_ADMIN</span>
+                        )}
                         {u.role === 'ADMIN' && (
                           <span className="badge badge-admin text-[10px]">ADMIN</span>
                         )}
@@ -581,6 +589,7 @@ export default function AdminUsersPage() {
                 <div className="flex items-center gap-4">
                   <div className={clsx(
                     'avatar w-16 h-16 text-xl',
+                    selectedUser.role === 'SUPER_ADMIN' ? 'avatar-admin' :
                     selectedUser.role === 'ADMIN' ? 'avatar-admin' : 'avatar-copper'
                   )}>
                     {selectedUser.displayName.charAt(0).toUpperCase()}
@@ -590,6 +599,9 @@ export default function AdminUsersPage() {
                       <h3 className="text-lg font-semibold text-zinc-100">
                         {selectedUser.displayName}
                       </h3>
+                      {selectedUser.role === 'SUPER_ADMIN' && (
+                        <span className="badge badge-admin text-[10px]">SUPER_ADMIN</span>
+                      )}
                       {selectedUser.role === 'ADMIN' && (
                         <span className="badge badge-admin text-[10px]">ADMIN</span>
                       )}
@@ -654,16 +666,27 @@ export default function AdminUsersPage() {
                       label="Role"
                       value={
                         <div className="flex items-center gap-2">
-                          <span className="capitalize">{selectedUser.role.toLowerCase()}</span>
-                          {selectedUser._id !== user?._id && (
+                          <span className="capitalize">{selectedUser.role.toLowerCase().replace('_', ' ')}</span>
+                          {selectedUser._id !== user?._id && 
+                           (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') &&
+                           selectedUser.role !== 'SUPER_ADMIN' && (
                             <select
                               value={selectedUser.role}
-                              onChange={(e) => handleUpdateRole(selectedUser._id, e.target.value as 'USER' | 'ADMIN')}
+                              onChange={(e) => {
+                                const newRole = e.target.value as 'USER' | 'ADMIN' | 'SUPER_ADMIN';
+                                // Admins can only set USER or ADMIN, not SUPER_ADMIN
+                                if (user?.role === 'ADMIN' && newRole === 'SUPER_ADMIN') {
+                                  toast.error('Permission denied', 'Admins cannot assign super admin role');
+                                  return;
+                                }
+                                handleUpdateRole(selectedUser._id, newRole);
+                              }}
                               disabled={actionLoading}
                               className="ml-2 px-2 py-1 text-xs rounded-lg bg-zinc-800 border border-zinc-700 text-zinc-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50"
                             >
                               <option value="USER">USER</option>
                               <option value="ADMIN">ADMIN</option>
+                              {user?.role === 'SUPER_ADMIN' && <option value="SUPER_ADMIN">SUPER_ADMIN</option>}
                             </select>
                           )}
                         </div>
@@ -722,21 +745,48 @@ export default function AdminUsersPage() {
                 {/* Actions Tab */}
                 {activeTab === 'actions' && (
                   <div className="space-y-2">
-                    {selectedUser._id !== user?._id && (
+                    {selectedUser._id !== user?._id && 
+                     (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') &&
+                     selectedUser.role !== 'SUPER_ADMIN' && (
                       <ActionButton
-                        icon={<Shield className="w-5 h-5" />}
-                        label={selectedUser.role === 'ADMIN' ? 'Demote to User' : 'Promote to Admin'}
-                        description={selectedUser.role === 'ADMIN' ? 'Remove admin privileges' : 'Grant admin privileges'}
-                        onClick={() => {
-                          const newRole = selectedUser.role === 'ADMIN' ? 'USER' : 'ADMIN';
-                          if (confirm(`Are you sure you want to ${newRole === 'ADMIN' ? 'promote' : 'demote'} this user?`)) {
-                            handleUpdateRole(selectedUser._id, newRole);
+                          icon={<Shield className="w-5 h-5" />}
+                          label={
+                            selectedUser.role === 'ADMIN' ? 'Demote to User' : 
+                            'Promote to Admin'
                           }
-                        }}
-                        loading={actionLoading}
-                        color={selectedUser.role === 'ADMIN' ? 'warning' : 'default'}
-                      />
-                    )}
+                          description={
+                            selectedUser.role === 'ADMIN' ? 'Remove admin privileges' : 
+                            'Grant admin privileges'
+                          }
+                          onClick={() => {
+                            let newRole: 'USER' | 'ADMIN';
+                            if (selectedUser.role === 'ADMIN') {
+                              newRole = 'USER';
+                            } else {
+                              newRole = 'ADMIN';
+                            }
+                            if (confirm(`Are you sure you want to change this user's role to ${newRole}?`)) {
+                              handleUpdateRole(selectedUser._id, newRole);
+                            }
+                          }}
+                          loading={actionLoading}
+                          color={selectedUser.role === 'ADMIN' ? 'warning' : 'default'}
+                        />
+                      )}
+                    {selectedUser._id !== user?._id && user?.role === 'SUPER_ADMIN' && selectedUser.role === 'SUPER_ADMIN' && (
+                      <ActionButton
+                          icon={<Shield className="w-5 h-5" />}
+                          label="Demote to Admin"
+                          description="Remove super admin privileges"
+                          onClick={() => {
+                            if (confirm('Are you sure you want to demote this super admin to admin?')) {
+                              handleUpdateRole(selectedUser._id, 'ADMIN');
+                            }
+                          }}
+                          loading={actionLoading}
+                          color="warning"
+                        />
+                      )}
                     {getStatusInfo(selectedUser).canRevoke && (
                       <ActionButton
                         icon={<Undo2 className="w-5 h-5" />}

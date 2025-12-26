@@ -73,7 +73,7 @@ export class ChatService {
 
     // Handle display override - ADMIN ONLY
     if (payload.displayOverride) {
-      if (sender.role !== 'ADMIN') {
+      if (sender.role !== 'ADMIN' && sender.role !== 'SUPER_ADMIN') {
         throw new ForbiddenError('Only admins can use display override', 'FORBIDDEN');
       }
       messageData.senderDisplayOverride = payload.displayOverride;
@@ -288,7 +288,7 @@ export class ChatService {
     await message.save();
 
     // Audit log - only log for admin deletions of others' messages
-    if (userRole === 'ADMIN' && !isOwner) {
+    if ((userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') && !isOwner) {
       await AuditService.log({
         adminId: userId,
         action: 'message_deleted',
@@ -309,7 +309,7 @@ export class ChatService {
     note?: string
   ): Promise<IMessage[]> {
     const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'ADMIN') {
+    if (!admin || (admin.role !== 'ADMIN' && admin.role !== 'SUPER_ADMIN')) {
       throw new ForbiddenError('Only admins can forward messages', 'FORBIDDEN');
     }
 

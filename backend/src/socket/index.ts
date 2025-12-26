@@ -81,8 +81,8 @@ export const initializeSocket = (httpServer: HttpServer): Server => {
       log.error('Failed to get unread count', error, { userId });
     }
 
-    // If admin, join admin room
-    if (role === 'ADMIN') {
+    // If admin or super admin, join admin room
+    if (role === 'ADMIN' || role === 'SUPER_ADMIN') {
       try {
         const adminRoom = await ChatRoomService.getOrCreateAdminInternalRoom();
         socket.join(adminRoom._id.toString());

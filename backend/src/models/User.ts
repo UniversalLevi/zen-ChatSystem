@@ -67,7 +67,7 @@ const userSchema = new Schema<IUser>(
     },
     role: {
       type: String,
-      enum: ['USER', 'ADMIN'],
+      enum: ['USER', 'ADMIN', 'SUPER_ADMIN'],
       default: 'USER',
     },
     status: {

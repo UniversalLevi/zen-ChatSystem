@@ -131,8 +131,8 @@ export class GroupService {
     userId: string,
     userRole: string
   ): Promise<IChatRoom[]> {
-    if (userRole === 'ADMIN') {
-      // Admins can see all groups
+    if (userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') {
+      // Admins and super admins can see all groups
       return ChatRoom.find({ type: 'group' })
         .populate('participants', 'displayName username profilePicture')
         .populate('groupOwner', 'displayName username profilePicture')
@@ -169,7 +169,7 @@ export class GroupService {
     const isAdmin = group.groupAdmins?.some(adminId => adminId.toString() === userId) || false;
     const user = await User.findById(userId);
 
-    if (!isOwner && !isAdmin && user?.role !== 'ADMIN') {
+    if (!isOwner && !isAdmin && user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN') {
       throw new ForbiddenError('Only group owner or admins can update group', 'FORBIDDEN');
     }
 
@@ -213,7 +213,7 @@ export class GroupService {
     const isAdmin = group.groupAdmins?.some(adminId => adminId.toString() === userId) || false;
     const user = await User.findById(userId);
 
-    if (!isOwner && !isAdmin && user?.role !== 'ADMIN') {
+    if (!isOwner && !isAdmin && user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN') {
       throw new ForbiddenError('Only group owner or admins can add members', 'FORBIDDEN');
     }
 
@@ -288,7 +288,7 @@ export class GroupService {
     const isAdmin = group.groupAdmins?.some(adminId => adminId.toString() === userId) || false;
     const user = await User.findById(userId);
 
-    if (!isOwner && !isAdmin && user?.role !== 'ADMIN') {
+    if (!isOwner && !isAdmin && user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN') {
       throw new ForbiddenError('Only group owner or admins can remove members', 'FORBIDDEN');
     }
 
@@ -440,7 +440,7 @@ export class GroupService {
     const isOwner = group.groupOwner?.toString() === userId;
     const user = await User.findById(userId);
 
-    if (!isOwner && user?.role !== 'ADMIN') {
+    if (!isOwner && user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN') {
       throw new ForbiddenError('Only group owner or system admin can delete group', 'FORBIDDEN');
     }
 

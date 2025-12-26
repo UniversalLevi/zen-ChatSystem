@@ -118,9 +118,9 @@ export function setupDMHandlers(io: any, socket: AuthenticatedSocket) {
           const recipient = await UserService.getById(otherParticipant.toString());
           if (recipient.email) {
             try {
-              const roomType = sender.role === 'ADMIN' ? 'Admin Direct Message' : 'Direct Message';
+              const roomType = (sender.role === 'ADMIN' || sender.role === 'SUPER_ADMIN') ? 'Admin Direct Message' : 'Direct Message';
               
-              if (sender.role === 'ADMIN') {
+              if (sender.role === 'ADMIN' || sender.role === 'SUPER_ADMIN') {
                 // Admin-to-user DM notification
                 await EmailService.sendAdminDMNotification(
                   recipient.email,

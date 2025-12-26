@@ -1,6 +1,7 @@
 import { ChatRoomService } from '../services/ChatRoomService';
 import { UserService } from '../services/UserService';
 import { ValidationResult } from '../types';
+import { isAdminRole } from '../utils/roles';
 
 const reject = (code: string): ValidationResult => ({
   valid: false,
@@ -17,8 +18,8 @@ export async function canAccessRoom(
   roomId: string,
   userRole: string
 ): Promise<ValidationResult> {
-  // Admins can access any room
-  if (userRole === 'ADMIN') {
+  // Admins and super admins can access any room
+  if (isAdminRole(userRole as any)) {
     return allow();
   }
 
@@ -50,8 +51,8 @@ export async function canCreateDM(
   targetUserId: string,
   userRole: string
 ): Promise<ValidationResult> {
-  // Admins can DM anyone
-  if (userRole === 'ADMIN') {
+  // Admins and super admins can DM anyone
+  if (isAdminRole(userRole as any)) {
     return allow();
   }
 
@@ -65,12 +66,12 @@ export async function canCreateDM(
     }
 
     // Check if user is restricted to admin chat only
-    if (user.permissions.chatRestrictedToAdmin && targetUser.role !== 'ADMIN') {
+    if (user.permissions.chatRestrictedToAdmin && !isAdminRole(targetUser.role)) {
       return reject('ADMIN_CHAT_ONLY');
     }
 
     // Check if target user can receive DMs
-    if (!targetUser.permissions.canUserChatUser && targetUser.role !== 'ADMIN') {
+    if (!targetUser.permissions.canUserChatUser && !isAdminRole(targetUser.role)) {
       return reject('TARGET_CANNOT_DM');
     }
 
@@ -87,7 +88,7 @@ export async function canMonitorRoom(
   try {
     const admin = await UserService.getById(adminId);
     
-    if (admin.role !== 'ADMIN') {
+    if (!isAdminRole(admin.role)) {
       return reject('ADMIN_ONLY');
     }
 

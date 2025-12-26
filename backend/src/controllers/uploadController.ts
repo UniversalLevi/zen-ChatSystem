@@ -119,7 +119,7 @@ export const deleteUpload = async (
   try {
     const { id } = req.params;
     const userId = req.user!.userId;
-    const isAdmin = req.user!.role === 'ADMIN';
+    const isAdmin = req.user!.role === 'ADMIN' || req.user!.role === 'SUPER_ADMIN';
 
     await UploadService.deleteUpload(id, userId, isAdmin);
 

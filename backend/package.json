@@ -12,6 +12,7 @@
     "lint:fix": "eslint src --ext .ts --fix",
     "reset-db": "npx tsx scripts/reset-database.ts",
     "seed-admin": "npx tsx scripts/seed-admin.ts",
+    "seed-super-admin": "npx tsx scripts/seed-super-admin.ts",
     "migrate-phone": "npx tsx scripts/migrate-phone-numbers.ts",
     "reset-communities": "npx tsx scripts/reset-communities.ts",
     "migrate-images": "npx tsx scripts/migrate-image-urls.ts"

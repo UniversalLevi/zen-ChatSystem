@@ -4,6 +4,7 @@ import { ChatRoomService } from '../services/ChatRoomService';
 import { MentorshipService } from '../services/MentorshipService';
 import { ValidationResult } from '../types';
 import { messageRules } from '../config';
+import { isAdminRole } from '../utils/roles';
 
 // Rate limiting store (in production, use Redis)
 const messageRateStore = new Map<string, { count: number; resetAt: number }>();
@@ -25,8 +26,8 @@ export async function canSendMessage(
   content: string,
   userRole: string
 ): Promise<ValidationResult> {
-  // Admins bypass most checks
-  const isAdmin = userRole === 'ADMIN';
+  // Admins and super admins bypass most checks
+  const isAdmin = isAdminRole(userRole as any);
 
   // 1. User Status Check
   const user = await UserService.getById(userId);
@@ -161,8 +162,8 @@ export async function canJoinRoom(
   roomId: string,
   userRole: string
 ): Promise<ValidationResult> {
-  // Admins can join any room
-  if (userRole === 'ADMIN') {
+  // Admins and super admins can join any room
+  if (isAdminRole(userRole as any)) {
     return allow();
   }
 

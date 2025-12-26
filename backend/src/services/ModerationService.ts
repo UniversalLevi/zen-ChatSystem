@@ -6,6 +6,7 @@ import { UserService } from './UserService';
 import { AuditService } from './AuditService';
 import { ChatRoomService } from './ChatRoomService';
 import { SystemMessageService } from './SystemMessageService';
+import { isAdminRole, isSuperAdminRole, canManageAdmins } from '../utils/roles';
 
 export interface MutePayload {
   targetUserId: string;
@@ -31,15 +32,20 @@ export class ModerationService {
     payload: MutePayload
   ): Promise<IUser> {
     const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'ADMIN') {
+    if (!admin || !isAdminRole(admin.role)) {
       throw new ForbiddenError('Only admins can mute users', 'FORBIDDEN');
     }
 
     const targetUser = await UserService.getById(payload.targetUserId);
     
-    // Cannot mute admins
-    if (targetUser.role === 'ADMIN') {
+    // Cannot mute admins unless you're a super admin
+    if (isAdminRole(targetUser.role) && !canManageAdmins(admin.role)) {
       throw new ForbiddenError('Cannot mute admins', 'CANNOT_MUTE_ADMIN');
+    }
+    
+    // Cannot mute super admins
+    if (isSuperAdminRole(targetUser.role)) {
+      throw new ForbiddenError('Cannot mute super admins', 'CANNOT_MUTE_SUPER_ADMIN');
     }
 
     targetUser.status = 'muted';
@@ -65,7 +71,7 @@ export class ModerationService {
     reason: string
   ): Promise<IUser> {
     const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'ADMIN') {
+    if (!admin || !isAdminRole(admin.role)) {
       throw new ForbiddenError('Only admins can unmute users', 'FORBIDDEN');
     }
 
@@ -87,14 +93,20 @@ export class ModerationService {
     payload: TimeoutPayload
   ): Promise<IUser> {
     const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'ADMIN') {
+    if (!admin || !isAdminRole(admin.role)) {
       throw new ForbiddenError('Only admins can timeout users', 'FORBIDDEN');
     }
 
     const targetUser = await UserService.getById(payload.targetUserId);
     
-    if (targetUser.role === 'ADMIN') {
+    // Cannot timeout admins unless you're a super admin
+    if (isAdminRole(targetUser.role) && !canManageAdmins(admin.role)) {
       throw new ForbiddenError('Cannot timeout admins', 'CANNOT_TIMEOUT_ADMIN');
+    }
+    
+    // Cannot timeout super admins
+    if (isSuperAdminRole(targetUser.role)) {
+      throw new ForbiddenError('Cannot timeout super admins', 'CANNOT_TIMEOUT_SUPER_ADMIN');
     }
 
     targetUser.status = 'timed_out';
@@ -119,14 +131,20 @@ export class ModerationService {
     payload: BanPayload
   ): Promise<IUser> {
     const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'ADMIN') {
+    if (!admin || !isAdminRole(admin.role)) {
       throw new ForbiddenError('Only admins can ban users', 'FORBIDDEN');
     }
 
     const targetUser = await UserService.getById(payload.targetUserId);
     
-    if (targetUser.role === 'ADMIN') {
+    // Cannot ban admins unless you're a super admin
+    if (isAdminRole(targetUser.role) && !canManageAdmins(admin.role)) {
       throw new ForbiddenError('Cannot ban admins', 'CANNOT_BAN_ADMIN');
+    }
+    
+    // Cannot ban super admins
+    if (isSuperAdminRole(targetUser.role)) {
+      throw new ForbiddenError('Cannot ban super admins', 'CANNOT_BAN_SUPER_ADMIN');
     }
 
     targetUser.status = 'banned';
@@ -166,7 +184,7 @@ export class ModerationService {
     reason: string
   ): Promise<IUser> {
     const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'ADMIN') {
+    if (!admin || !isAdminRole(admin.role)) {
       throw new ForbiddenError('Only admins can unban users', 'FORBIDDEN');
     }
 
@@ -203,14 +221,20 @@ export class ModerationService {
     reason: string
   ): Promise<IUser> {
     const admin = await User.findById(adminId);
-    if (!admin || admin.role !== 'ADMIN') {
+    if (!admin || !isAdminRole(admin.role)) {
       throw new ForbiddenError('Only admins can restrict users', 'FORBIDDEN');
     }
 
     const targetUser = await UserService.getById(targetUserId);
     
-    if (targetUser.role === 'ADMIN') {
+    // Cannot restrict admins unless you're a super admin
+    if (isAdminRole(targetUser.role) && !canManageAdmins(admin.role)) {
       throw new ForbiddenError('Cannot restrict admins', 'CANNOT_RESTRICT_ADMIN');
+    }
+    
+    // Cannot restrict super admins
+    if (isSuperAdminRole(targetUser.role)) {
+      throw new ForbiddenError('Cannot restrict super admins', 'CANNOT_RESTRICT_SUPER_ADMIN');
     }
 
     targetUser.permissions.chatRestrictedToAdmin = true;

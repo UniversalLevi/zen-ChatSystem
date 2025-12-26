@@ -46,7 +46,7 @@ export default function AdminAuditPage() {
     if (mounted && !isLoading) {
       if (!isAuthenticated) {
         router.push('/auth/login');
-      } else if (user?.role !== 'ADMIN') {
+      } else if (user?.role !== 'ADMIN' && user?.role !== 'SUPER_ADMIN') {
         router.push('/chat');
       }
     }
@@ -66,7 +66,7 @@ export default function AdminAuditPage() {
   };
 
   useEffect(() => {
-    if (isAuthenticated && user?.role === 'ADMIN') {
+    if (isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN')) {
       loadLogs();
     }
   }, [isAuthenticated, user, currentPage]);
