@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { ClientProviders } from '@/components/providers/ClientProviders';
+import { Footer } from '@/components/layout/Footer';
 
 export const metadata: Metadata = {
   title: 'Apsox - Real-time Chat',
@@ -25,7 +26,12 @@ export default function RootLayout({
       </head>
       <body className="antialiased">
         <ClientProviders>
-          {children}
+          <div className="flex flex-col min-h-screen">
+            <main className="flex-1">
+              {children}
+            </main>
+            <Footer />
+          </div>
         </ClientProviders>
       </body>
     </html>
