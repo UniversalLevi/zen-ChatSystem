@@ -210,12 +210,17 @@ export const createAppUpdateSchema = z.object({
     versionName: z.string().min(1).max(50),
     releaseNotes: z.string().max(5000).optional(),
     isForceUpdate: z.boolean().optional().default(false),
-    platform: z.enum(['android', 'ios']).optional().default('android'),
   }),
 });
 
-export const getAppVersionSchema = z.object({
-  query: z.object({
-    platform: z.enum(['android', 'ios']).optional().default('android'),
+export const updateAppUpdateSchema = z.object({
+  params: z.object({
+    id: objectIdSchema,
+  }),
+  body: z.object({
+    versionCode: z.number().int().positive(),
+    versionName: z.string().min(1).max(50),
+    releaseNotes: z.string().max(5000).optional(),
+    isForceUpdate: z.boolean().optional(),
   }),
 });

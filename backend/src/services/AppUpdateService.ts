@@ -31,20 +31,88 @@ export class AppUpdateService {
   }
 
   /**
-   * Validate that versionCode is greater than the latest stored version
+   * Validate that versionCode is greater than the latest stored version (for new versions)
+   * If excludeVersionId is provided, allows updating that version with same or lower versionCode
    */
   static async validateVersionCode(
     platform: AppPlatform,
-    versionCode: number
+    versionCode: number,
+    excludeVersionId?: string
   ): Promise<void> {
-    const latest = await this.getLatestVersion(platform);
+    // If updating existing version, check if versionCode already exists
+    if (excludeVersionId) {
+      const existingVersion = await AppUpdate.findOne({ platform, versionCode });
+      if (existingVersion && existingVersion._id.toString() !== excludeVersionId) {
+        throw new BadRequestError(
+          `Version code ${versionCode} already exists for another version`,
+          'VERSION_CODE_EXISTS'
+        );
+      }
+      // Allow updating existing version with same versionCode
+      return;
+    }
 
+    // For new versions, must be greater than latest
+    const latest = await this.getLatestVersion(platform);
     if (latest && versionCode <= latest.versionCode) {
       throw new BadRequestError(
         `Version code must be greater than the latest version (${latest.versionCode}). Current latest: ${latest.versionName}`,
         'VERSION_CODE_TOO_LOW'
       );
     }
+  }
+
+  /**
+   * Get app update by ID
+   */
+  static async getAppUpdateById(updateId: string): Promise<IAppUpdate> {
+    const update = await AppUpdate.findById(updateId);
+    if (!update) {
+      throw new NotFoundError('App update not found', 'UPDATE_NOT_FOUND');
+    }
+    return update;
+  }
+
+  /**
+   * Update an existing app update
+   */
+  static async updateAppUpdate(
+    updateId: string,
+    versionCode: number,
+    versionName: string,
+    apkUrl?: string,
+    releaseNotes?: string,
+    isForceUpdate?: boolean,
+    userId: string
+  ): Promise<IAppUpdate> {
+    const update = await this.getAppUpdateById(updateId);
+
+    // Validate version code (allow same versionCode for this update)
+    await this.validateVersionCode('android', versionCode, updateId);
+
+    // Update fields
+    update.versionCode = versionCode;
+    update.versionName = versionName;
+    if (apkUrl) {
+      update.apkUrl = apkUrl;
+    }
+    if (releaseNotes !== undefined) {
+      update.releaseNotes = releaseNotes;
+    }
+    if (isForceUpdate !== undefined) {
+      update.isForceUpdate = isForceUpdate;
+    }
+
+    await update.save();
+
+    log.info('App update updated', {
+      updateId: update._id.toString(),
+      versionCode,
+      versionName,
+      userId,
+    });
+
+    return update;
   }
 
   /**
@@ -102,7 +170,7 @@ export class AppUpdateService {
     isForceUpdate: boolean,
     userId: string
   ): Promise<IAppUpdate> {
-    // Validate version code
+    // Validate version code (no excludeVersionId for new versions)
     await this.validateVersionCode(platform, versionCode);
 
     // Create app update record

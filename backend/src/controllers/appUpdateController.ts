@@ -76,7 +76,7 @@ export const uploadAppUpdate = async (
 
     // Create app update record
     const appUpdate = await AppUpdateService.createAppUpdate(
-      (platform || 'android') as AppPlatform,
+      'android',
       parsedVersionCode,
       versionName,
       apkUrl,
@@ -105,7 +105,7 @@ export const uploadAppUpdate = async (
 
 /**
  * Get latest app version (Public endpoint)
- * GET /api/app/version?platform=android
+ * GET /api/app/version
  */
 export const getLatestVersion = async (
   req: Request,
@@ -113,14 +113,12 @@ export const getLatestVersion = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const platform = (req.query.platform as AppPlatform) || 'android';
-
-    const latest = await AppUpdateService.getLatestVersion(platform);
+    const latest = await AppUpdateService.getLatestVersion('android');
 
     if (!latest) {
       res.status(404).json({
         success: false,
-        error: 'No app version found for this platform',
+        error: 'No app version found',
         code: 'NO_VERSION_FOUND',
       });
       return;
@@ -140,8 +138,73 @@ export const getLatestVersion = async (
 };
 
 /**
+ * Update an existing app update (Admin only)
+ * PATCH /api/app/updates/:id
+ */
+export const updateAppUpdate = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const userId = req.user!.userId;
+    const { versionCode, versionName, releaseNotes, isForceUpdate } = req.body;
+
+    // Parse versionCode as number
+    const parsedVersionCode = parseInt(versionCode, 10);
+    if (isNaN(parsedVersionCode) || parsedVersionCode <= 0) {
+      res.status(400).json({
+        success: false,
+        error: 'Invalid version code. Must be a positive integer',
+        code: 'INVALID_VERSION_CODE',
+      });
+      return;
+    }
+
+    // Parse isForceUpdate as boolean
+    const parsedIsForceUpdate = isForceUpdate === 'true' || isForceUpdate === true;
+
+    let apkUrl: string | undefined;
+    
+    // If APK file is provided, store it
+    if (req.file) {
+      const filename = await AppUpdateService.storeAPKFile(req.file, userId);
+      apkUrl = AppUpdateService.generateAPKUrl(filename);
+    }
+
+    // Update app update record
+    const appUpdate = await AppUpdateService.updateAppUpdate(
+      id,
+      parsedVersionCode,
+      versionName,
+      apkUrl,
+      releaseNotes || undefined,
+      parsedIsForceUpdate,
+      userId
+    );
+
+    res.json({
+      success: true,
+      data: {
+        _id: appUpdate._id,
+        platform: appUpdate.platform,
+        versionCode: appUpdate.versionCode,
+        versionName: appUpdate.versionName,
+        apkUrl: appUpdate.apkUrl,
+        releaseNotes: appUpdate.releaseNotes,
+        isForceUpdate: appUpdate.isForceUpdate,
+        createdAt: appUpdate.createdAt,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Get all app updates (Admin only - for viewing history)
- * GET /api/app/updates?platform=android&page=1&limit=20
+ * GET /api/app/updates?page=1&limit=20
  */
 export const getAppUpdates = async (
   req: AuthenticatedRequest,
@@ -149,11 +212,10 @@ export const getAppUpdates = async (
   next: NextFunction
 ): Promise<void> => {
   try {
-    const platform = (req.query.platform as AppPlatform) || 'android';
     const page = parseInt(req.query.page as string, 10) || 1;
     const limit = parseInt(req.query.limit as string, 10) || 20;
 
-    const { updates, total } = await AppUpdateService.getAppUpdates(platform, page, limit);
+    const { updates, total } = await AppUpdateService.getAppUpdates('android', page, limit);
 
     res.json({
       success: true,

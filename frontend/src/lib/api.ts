@@ -983,8 +983,7 @@ class ApiClient {
     versionCode: number,
     versionName: string,
     releaseNotes?: string,
-    isForceUpdate: boolean = false,
-    platform: 'android' | 'ios' = 'android'
+    isForceUpdate: boolean = false
   ) {
     // Get fresh token from localStorage in case it was updated
     if (typeof window !== 'undefined') {
@@ -1009,7 +1008,6 @@ class ApiClient {
       formData.append('releaseNotes', releaseNotes);
     }
     formData.append('isForceUpdate', isForceUpdate.toString());
-    formData.append('platform', platform);
 
     const apiUrl = getApiUrlDynamic();
     const url = `${apiUrl}/api/app/updates`;
@@ -1070,10 +1068,10 @@ class ApiClient {
     return data;
   }
 
-  async getAppVersion(platform: 'android' | 'ios' = 'android') {
+  async getAppVersion() {
     // Public endpoint - don't require auth
     const apiUrl = getApiUrlDynamic();
-    const url = `${apiUrl}/api/app/version?platform=${platform}`;
+    const url = `${apiUrl}/api/app/version`;
     
     const response = await fetch(url, {
       method: 'GET',
@@ -1098,11 +1096,100 @@ class ApiClient {
     return response.json();
   }
 
-  async getAppUpdates(page = 1, limit = 20, platform: 'android' | 'ios' = 'android') {
+  async updateAppUpdate(
+    updateId: string,
+    versionCode: number,
+    versionName: string,
+    releaseNotes?: string,
+    isForceUpdate: boolean = false,
+    file?: File
+  ) {
+    // Get fresh token from localStorage in case it was updated
+    if (typeof window !== 'undefined') {
+      const freshToken = localStorage.getItem('accessToken');
+      if (freshToken) {
+        this.accessToken = freshToken;
+      }
+    }
+
+    // Ensure we have a token
+    if (!this.accessToken) {
+      const error: any = new Error('No access token available. Please log in again.');
+      error.response = { status: 401, data: { error: 'No access token' } };
+      throw error;
+    }
+
+    const formData = new FormData();
+    if (file) {
+      formData.append('apk', file);
+    }
+    formData.append('versionCode', versionCode.toString());
+    formData.append('versionName', versionName);
+    if (releaseNotes) {
+      formData.append('releaseNotes', releaseNotes);
+    }
+    formData.append('isForceUpdate', isForceUpdate.toString());
+
+    const apiUrl = getApiUrlDynamic();
+    const url = `${apiUrl}/api/app/updates/${updateId}`;
+    
+    const headers: Record<string, string> = {};
+    headers['Authorization'] = `Bearer ${this.accessToken}`;
+
+    const response = await fetch(url, {
+      method: 'PATCH',
+      headers,
+      body: formData,
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      // Try to refresh token if unauthorized
+      if (response.status === 401 && this.refreshToken) {
+        try {
+          await this.refreshAccessToken();
+          if (typeof window !== 'undefined') {
+            const freshToken = localStorage.getItem('accessToken');
+            if (freshToken) {
+              this.accessToken = freshToken;
+            }
+          }
+          const retryHeaders: Record<string, string> = {};
+          retryHeaders['Authorization'] = `Bearer ${this.accessToken}`;
+          
+          const retryResponse = await fetch(url, {
+            method: 'PATCH',
+            headers: retryHeaders,
+            body: formData,
+          });
+
+          const retryData = await retryResponse.json();
+          if (!retryResponse.ok) {
+            this.clearTokens();
+            const error: any = new Error(retryData.error || 'Authentication failed after token refresh');
+            error.response = { status: retryResponse.status, data: retryData };
+            throw error;
+          }
+          return retryData;
+        } catch (refreshError) {
+          this.clearTokens();
+          const error: any = new Error(data.error || 'Authentication failed');
+          error.response = { status: response.status, data };
+          throw error;
+        }
+      }
+      const error: any = new Error(data.error || 'Failed to update app update');
+      error.response = { status: response.status, data };
+      throw error;
+    }
+
+    return data;
+  }
+
+  async getAppUpdates(page = 1, limit = 20) {
     const params = new URLSearchParams({
       page: String(page),
       limit: String(limit),
-      platform,
     });
     return this.request<PaginatedResponse<{
       _id: string;
