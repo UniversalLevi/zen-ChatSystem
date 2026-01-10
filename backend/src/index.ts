@@ -12,6 +12,7 @@ import { errorHandler } from './middleware/errorHandler';
 import { apiRateLimiter } from './middleware/rateLimit';
 import { requestLogger } from './middleware/requestLogger';
 import { UploadService } from './services/UploadService';
+import { AppUpdateService } from './services/AppUpdateService';
 import { log } from './utils/logger';
 
 const app = express();
@@ -39,17 +40,22 @@ app.use('/api', apiRateLimiter);
 // Ensure upload directories exist
 UploadService.ensureUploadDirectories();
 
+// Ensure APK directory exists
+AppUpdateService.ensureAPKDirectory();
+
 // Log upload directory status
 const uploadsDir = path.join(process.cwd(), 'uploads');
 if (fs.existsSync(uploadsDir)) {
   const imagesDir = path.join(uploadsDir, 'images');
   const videosDir = path.join(uploadsDir, 'videos');
   const voiceDir = path.join(uploadsDir, 'voice');
+  const apksDir = path.join(uploadsDir, 'apks');
   log.info('Upload directories initialized', {
     baseDir: uploadsDir,
     imagesExists: fs.existsSync(imagesDir),
     videosExists: fs.existsSync(videosDir),
     voiceExists: fs.existsSync(voiceDir),
+    apksExists: fs.existsSync(apksDir),
   });
 } else {
   log.warn('Uploads directory does not exist', { path: uploadsDir });
@@ -69,6 +75,9 @@ app.use('/uploads', express.static(path.join(process.cwd(), 'uploads'), {
       res.setHeader('Content-Type', 'image/png');
     } else if (filePath.endsWith('.gif')) {
       res.setHeader('Content-Type', 'image/gif');
+    } else if (filePath.endsWith('.apk')) {
+      res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+      res.setHeader('Content-Disposition', 'attachment');
     }
     // Enable CORS for uploads
     res.setHeader('Access-Control-Allow-Origin', '*');
@@ -81,7 +90,7 @@ app.get('/uploads/:type/:filename', (req, res, next) => {
   const { type, filename } = req.params;
   
   // Validate type
-  if (!['images', 'videos', 'voice'].includes(type)) {
+  if (!['images', 'videos', 'voice', 'apks'].includes(type)) {
     return res.status(400).json({ success: false, error: 'Invalid upload type' });
   }
   
@@ -109,6 +118,11 @@ app.get('/uploads/:type/:filename', (req, res, next) => {
     else if (filename.endsWith('.mp3')) contentType = 'audio/mpeg';
     else if (filename.endsWith('.wav')) contentType = 'audio/wav';
     else if (filename.endsWith('.ogg')) contentType = 'audio/ogg';
+  } else if (type === 'apks') {
+    if (filename.endsWith('.apk')) {
+      contentType = 'application/vnd.android.package-archive';
+      res.setHeader('Content-Disposition', 'attachment');
+    }
   }
   
   // Set headers

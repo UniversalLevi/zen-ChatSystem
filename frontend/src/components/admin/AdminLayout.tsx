@@ -15,6 +15,7 @@ import {
   Menu,
   X,
   Ticket,
+  Smartphone,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -26,6 +27,7 @@ const getNavItems = (userRole?: string) => {
     { href: '/admin/mentorship', icon: GraduationCap, label: 'Mentorship' },
     { href: '/admin/support', icon: Ticket, label: 'Support Tickets' },
     { href: '/admin/audit', icon: FileText, label: 'Audit Logs' },
+    { href: '/admin/app-updates', icon: Smartphone, label: 'App Updates' },
   ];
   
   // Super admins should be redirected to super admin dashboard

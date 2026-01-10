@@ -16,6 +16,7 @@ import {
   X,
   Ticket,
   ShieldCheck,
+  Smartphone,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 
@@ -27,6 +28,7 @@ const navItems = [
   { href: '/super-admin/mentorship', icon: GraduationCap, label: 'Mentorship' },
   { href: '/super-admin/support', icon: Ticket, label: 'Support Tickets' },
   { href: '/super-admin/audit', icon: FileText, label: 'Audit Logs' },
+  { href: '/admin/app-updates', icon: Smartphone, label: 'App Updates' },
 ];
 
 export function SuperAdminLayout({ children }: { children: React.ReactNode }) {

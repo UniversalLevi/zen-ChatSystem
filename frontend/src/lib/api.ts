@@ -976,6 +976,145 @@ class ApiClient {
       method: 'POST',
     });
   }
+
+  // App Updates
+  async uploadAppUpdate(
+    file: File,
+    versionCode: number,
+    versionName: string,
+    releaseNotes?: string,
+    isForceUpdate: boolean = false,
+    platform: 'android' | 'ios' = 'android'
+  ) {
+    // Get fresh token from localStorage in case it was updated
+    if (typeof window !== 'undefined') {
+      const freshToken = localStorage.getItem('accessToken');
+      if (freshToken) {
+        this.accessToken = freshToken;
+      }
+    }
+
+    // Ensure we have a token
+    if (!this.accessToken) {
+      const error: any = new Error('No access token available. Please log in again.');
+      error.response = { status: 401, data: { error: 'No access token' } };
+      throw error;
+    }
+
+    const formData = new FormData();
+    formData.append('apk', file);
+    formData.append('versionCode', versionCode.toString());
+    formData.append('versionName', versionName);
+    if (releaseNotes) {
+      formData.append('releaseNotes', releaseNotes);
+    }
+    formData.append('isForceUpdate', isForceUpdate.toString());
+    formData.append('platform', platform);
+
+    const apiUrl = getApiUrlDynamic();
+    const url = `${apiUrl}/api/app/updates`;
+    
+    const headers: Record<string, string> = {};
+    headers['Authorization'] = `Bearer ${this.accessToken}`;
+    // Don't set Content-Type for FormData - browser will set it with boundary
+
+    const response = await fetch(url, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+
+    const data = await response.json();
+    if (!response.ok) {
+      // Try to refresh token if unauthorized
+      if (response.status === 401 && this.refreshToken) {
+        try {
+          await this.refreshAccessToken();
+          // Get fresh token after refresh
+          if (typeof window !== 'undefined') {
+            const freshToken = localStorage.getItem('accessToken');
+            if (freshToken) {
+              this.accessToken = freshToken;
+            }
+          }
+          // Retry the request with new token
+          const retryHeaders: Record<string, string> = {};
+          retryHeaders['Authorization'] = `Bearer ${this.accessToken}`;
+          
+          const retryResponse = await fetch(url, {
+            method: 'POST',
+            headers: retryHeaders,
+            body: formData,
+          });
+
+          const retryData = await retryResponse.json();
+          if (!retryResponse.ok) {
+            this.clearTokens();
+            const error: any = new Error(retryData.error || 'Authentication failed after token refresh');
+            error.response = { status: retryResponse.status, data: retryData };
+            throw error;
+          }
+          return retryData;
+        } catch (refreshError) {
+          this.clearTokens();
+          const error: any = new Error(data.error || 'Authentication failed');
+          error.response = { status: response.status, data };
+          throw error;
+        }
+      }
+      const error: any = new Error(data.error || 'Failed to upload app update');
+      error.response = { status: response.status, data };
+      throw error;
+    }
+
+    return data;
+  }
+
+  async getAppVersion(platform: 'android' | 'ios' = 'android') {
+    // Public endpoint - don't require auth
+    const apiUrl = getApiUrlDynamic();
+    const url = `${apiUrl}/api/app/version?platform=${platform}`;
+    
+    const response = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+    });
+
+    if (!response.ok) {
+      if (response.status === 404) {
+        // No version found yet - return null or throw a specific error
+        const error: any = new Error('No app version found');
+        error.response = { status: 404, data: { error: 'No app version found' } };
+        throw error;
+      }
+      const data = await response.json().catch(() => ({ error: 'Request failed' }));
+      const error: any = new Error(data.error || 'Failed to get app version');
+      error.response = { status: response.status, data };
+      throw error;
+    }
+
+    return response.json();
+  }
+
+  async getAppUpdates(page = 1, limit = 20, platform: 'android' | 'ios' = 'android') {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: String(limit),
+      platform,
+    });
+    return this.request<PaginatedResponse<{
+      _id: string;
+      platform: string;
+      versionCode: number;
+      versionName: string;
+      apkUrl: string;
+      releaseNotes?: string;
+      isForceUpdate: boolean;
+      createdAt: string;
+    }>>(`/app/updates?${params}`);
+  }
 }
 
 export const api = new ApiClient();
