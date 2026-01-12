@@ -12,45 +12,101 @@ export const createPost = async (
 ): Promise<void> => {
   try {
     const userId = req.user!.userId;
-    const files = req.files as Express.Multer.File[];
+    const files = req.files as Express.Multer.File[] | undefined;
     const caption = (req.body.caption as string) || '';
+    
+    // Support both multipart (website) and JSON (Android app)
+    let media: PostMedia[] = [];
+    
+    // Check if request has files (multipart) or media array in body (JSON)
+    if (files && files.length > 0) {
+      // Multipart form data - upload files first (website behavior)
+      for (const file of files) {
+        const uploadType = UploadService.getUploadType(file.mimetype);
+        if (!uploadType || (uploadType !== 'image' && uploadType !== 'video')) {
+          res.status(400).json({
+            success: false,
+            error: 'Only images and videos are allowed for posts',
+          });
+          return;
+        }
 
-    if (!files || files.length === 0) {
+        const upload = await UploadService.createUpload(
+          userId,
+          file.filename,
+          file.originalname,
+          file.mimetype,
+          file.size,
+          uploadType
+        );
+
+        media.push({
+          uploadId: upload._id,
+          type: uploadType,
+          url: upload.url,
+          filename: upload.originalName,
+          size: upload.size,
+        });
+      }
+    } else if (req.body.media) {
+      // JSON body with media IDs (Android app behavior)
+      const mediaIds = Array.isArray(req.body.media) ? req.body.media : [req.body.media];
+      
+      if (mediaIds.length === 0) {
+        res.status(400).json({
+          success: false,
+          error: 'At least one media file is required',
+        });
+        return;
+      }
+
+      // Fetch uploads and validate them
+      const { Upload } = await import('../models');
+      for (const mediaId of mediaIds) {
+        const upload = await Upload.findById(mediaId);
+        if (!upload) {
+          res.status(404).json({
+            success: false,
+            error: `Upload ${mediaId} not found`,
+            code: 'UPLOAD_NOT_FOUND',
+          });
+          return;
+        }
+
+        // Check ownership
+        if (upload.userId.toString() !== userId) {
+          res.status(403).json({
+            success: false,
+            error: 'Cannot use upload from another user',
+            code: 'UNAUTHORIZED',
+          });
+          return;
+        }
+
+        // Validate type (only image and video allowed for posts)
+        if (upload.type !== 'image' && upload.type !== 'video') {
+          res.status(400).json({
+            success: false,
+            error: 'Only images and videos are allowed for posts',
+          });
+          return;
+        }
+
+        media.push({
+          uploadId: upload._id,
+          type: upload.type,
+          url: upload.url,
+          filename: upload.originalName,
+          size: upload.size,
+        });
+      }
+    } else {
+      // No files and no media IDs
       res.status(400).json({
         success: false,
         error: 'At least one media file is required',
       });
       return;
-    }
-
-    // Upload files first and get upload IDs
-    const media: PostMedia[] = [];
-    for (const file of files) {
-      const uploadType = UploadService.getUploadType(file.mimetype);
-      if (!uploadType || (uploadType !== 'image' && uploadType !== 'video')) {
-        res.status(400).json({
-          success: false,
-          error: 'Only images and videos are allowed for posts',
-        });
-        return;
-      }
-
-      const upload = await UploadService.createUpload(
-        userId,
-        file.filename,
-        file.originalname,
-        file.mimetype,
-        file.size,
-        uploadType
-      );
-
-      media.push({
-        uploadId: upload._id,
-        type: uploadType,
-        url: upload.url,
-        filename: upload.originalName,
-        size: upload.size,
-      });
     }
 
     // Create post

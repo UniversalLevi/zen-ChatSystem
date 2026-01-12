@@ -8,8 +8,8 @@ import { log } from '../../utils/logger';
 export const setupAdminHandlers = (io: Server, socket: AuthenticatedSocket): void => {
   const { userId, role } = socket.user;
 
-  // Only setup admin handlers for admins
-  if (role !== 'ADMIN') {
+  // Only setup admin handlers for admins and super admins
+  if (role !== 'ADMIN' && role !== 'SUPER_ADMIN') {
     return;
   }
 

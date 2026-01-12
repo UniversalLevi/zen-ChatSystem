@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { UserService, ModerationService, AuthService } from '../services';
+import { UserService, ModerationService, AuthService, UploadService } from '../services';
 import { AuthenticatedRequest } from '../types';
 import { AuditService } from '../services/AuditService';
 
@@ -325,17 +325,47 @@ export const updateProfilePicture = async (
 ): Promise<void> => {
   try {
     const userId = req.user!.userId;
+    // Handle different field names: 'file', 'profilePicture', 'image'
+    const files = req.files as Express.Multer.File[] | undefined;
+    const file = files && files.length > 0 ? files[0] : undefined;
     const { profilePicture } = req.body;
 
-    if (!profilePicture) {
+    let profilePictureUrl: string;
+
+    // Support both multipart file upload (Android app) and JSON with URL (website)
+    if (file) {
+      // Multipart file upload - upload the file first
+      const uploadType = UploadService.getUploadType(file.mimetype);
+      if (!uploadType || uploadType !== 'image') {
+        res.status(400).json({
+          success: false,
+          error: 'Only image files are allowed for profile pictures',
+        });
+        return;
+      }
+
+      const upload = await UploadService.createUpload(
+        userId,
+        file.filename,
+        file.originalname,
+        file.mimetype,
+        file.size,
+        uploadType
+      );
+
+      profilePictureUrl = upload.url;
+    } else if (profilePicture) {
+      // JSON body with URL (website behavior - uploads to /api/uploads first, then sends URL)
+      profilePictureUrl = profilePicture;
+    } else {
       res.status(400).json({
         success: false,
-        error: 'Profile picture URL is required',
+        error: 'Profile picture file or URL is required',
       });
       return;
     }
 
-    const user = await UserService.updateProfilePicture(userId, profilePicture);
+    const user = await UserService.updateProfilePicture(userId, profilePictureUrl);
 
     res.json({
       success: true,

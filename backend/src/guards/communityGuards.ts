@@ -16,8 +16,8 @@ export async function canCreateCommunity(
   userId: string,
   userRole: string
 ): Promise<ValidationResult> {
-  // Only admins can create communities
-  if (userRole !== 'ADMIN') {
+  // Only admins and super admins can create communities
+  if (userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN') {
     return reject('FORBIDDEN', 'Only admins can create communities');
   }
   return allow();

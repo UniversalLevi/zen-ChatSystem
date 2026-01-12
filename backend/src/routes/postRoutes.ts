@@ -22,6 +22,9 @@ const router = Router();
 router.use(authenticate);
 
 // Post routes
+// Support both formats:
+// 1. Multipart form-data with files (website): Content-Type: multipart/form-data, field: 'media'
+// 2. JSON with media IDs (Android app): Content-Type: application/json, body: {"media": ["id1", "id2"], "caption": "text"}
 router.post('/', uploadMiddleware.array('media', 5), createPost);
 router.get('/stats', getPostStats); // Admin can use this for dashboard
 router.get('/', getFeed);

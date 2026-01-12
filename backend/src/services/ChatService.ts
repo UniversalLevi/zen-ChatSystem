@@ -108,8 +108,8 @@ export class ChatService {
       deletedAt: null,
     };
 
-    // Users can only see user-visible messages
-    if (userRole !== 'ADMIN') {
+    // Users can only see user-visible messages (admins and super admins see all)
+    if (userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN') {
       query['visibility.userVisible'] = true;
     }
 
@@ -151,8 +151,8 @@ export class ChatService {
     userId: string,
     userRole: string
   ): Promise<IMessage> {
-    // Only admins can pin messages
-    if (userRole !== 'ADMIN') {
+    // Only admins and super admins can pin messages
+    if (userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN') {
       throw new ForbiddenError('Only admins can pin messages', 'FORBIDDEN');
     }
 
@@ -195,8 +195,8 @@ export class ChatService {
     userId: string,
     userRole: string
   ): Promise<IMessage> {
-    // Only admins can unpin messages
-    if (userRole !== 'ADMIN') {
+    // Only admins and super admins can unpin messages
+    if (userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN') {
       throw new ForbiddenError('Only admins can unpin messages', 'FORBIDDEN');
     }
 
@@ -271,9 +271,9 @@ export class ChatService {
       throw new NotFoundError('Message not found', 'MESSAGE_NOT_FOUND');
     }
 
-    // Check permission: users can only delete their own messages, admins can delete any
+    // Check permission: users can only delete their own messages, admins and super admins can delete any
     const isOwner = message.senderId?.toString() === userId;
-    if (!isOwner && userRole !== 'ADMIN') {
+    if (!isOwner && userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN') {
       throw new ForbiddenError('You can only delete your own messages', 'FORBIDDEN');
     }
 

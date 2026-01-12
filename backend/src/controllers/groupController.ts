@@ -64,12 +64,12 @@ export const getGroupById = async (
 
     const group = await GroupService.getGroupById(id);
 
-    // Check if user has access (must be a member unless admin)
+    // Check if user has access (must be a member unless admin or super admin)
     const isMember = group.participants.some(
       p => p.toString() === userId
     );
 
-    if (!isMember && userRole !== 'ADMIN') {
+    if (!isMember && userRole !== 'ADMIN' && userRole !== 'SUPER_ADMIN') {
       res.status(403).json({
         success: false,
         error: 'Access denied',

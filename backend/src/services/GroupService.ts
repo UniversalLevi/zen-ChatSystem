@@ -31,8 +31,8 @@ export class GroupService {
       throw new NotFoundError('Creator not found', 'USER_NOT_FOUND');
     }
 
-    // Only admins can create groups
-    if (creator.role !== 'ADMIN') {
+    // Only admins and super admins can create groups
+    if (creator.role !== 'ADMIN' && creator.role !== 'SUPER_ADMIN') {
       throw new ForbiddenError('Only admins can create groups', 'FORBIDDEN');
     }
 
