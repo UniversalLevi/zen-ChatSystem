@@ -4,7 +4,7 @@ import { AppUpdateService } from '../services/AppUpdateService';
 import { AuthenticatedRequest } from '../types';
 import { BadRequestError } from '../utils/errors';
 import { validate } from '../middleware/validate';
-import { createAppUpdateSchema, getAppVersionSchema } from '../middleware/validate';
+import { createAppUpdateSchema } from '../middleware/validate';
 import { AppPlatform } from '../models';
 
 // Configure multer for APK files - use memory storage to handle file manually
@@ -178,10 +178,10 @@ export const updateAppUpdate = async (
       id,
       parsedVersionCode,
       versionName,
+      userId,
       apkUrl,
       releaseNotes || undefined,
-      parsedIsForceUpdate,
-      userId
+      parsedIsForceUpdate
     );
 
     res.json({

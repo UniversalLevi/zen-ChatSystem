@@ -80,10 +80,10 @@ export class AppUpdateService {
     updateId: string,
     versionCode: number,
     versionName: string,
+    userId: string,
     apkUrl?: string,
     releaseNotes?: string,
-    isForceUpdate?: boolean,
-    userId: string
+    isForceUpdate?: boolean
   ): Promise<IAppUpdate> {
     const update = await this.getAppUpdateById(updateId);
 
@@ -210,6 +210,6 @@ export class AppUpdateService {
       .lean()
       .exec();
 
-    return { updates: updates as IAppUpdate[], total };
+    return { updates: updates as unknown as IAppUpdate[], total };
   }
 }
